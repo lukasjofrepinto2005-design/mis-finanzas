@@ -1,0 +1,89 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#07152e">
+<title>Mis Finanzas</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07152e;color:#eef4ff;font-family:Arial,sans-serif}
+header{padding:24px 7%;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #203653}
+.logo{font-size:23px;font-weight:bold}
+.logo span{color:#3994ff}
+main{max-width:1100px;margin:35px auto;padding:0 20px}
+h1{font-size:29px;margin-bottom:8px}
+.sub{color:#9aacc8;margin-bottom:28px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.card{background:#102442;border:1px solid #203b60;border-radius:16px;padding:22px}
+.card h3{margin:0 0 15px;color:#a9bddb;font-size:14px;font-weight:normal}
+.amount{font-size:28px;font-weight:bold}
+.blue{color:#48a0ff}
+.status{display:inline-block;background:#493719;color:#ffd47c;padding:7px 11px;border-radius:20px;font-size:12px}
+.account{display:flex;align-items:center;gap:14px}
+.bank{width:48px;height:48px;border-radius:12px;background:#1768c5;display:grid;place-items:center;font-weight:bold;font-size:20px}
+.info{color:#a9bddb;font-size:13px;line-height:1.6}
+.section{margin-top:24px}
+.empty{text-align:center;padding:35px 15px;color:#a9bddb}
+.empty strong{display:block;color:white;margin-bottom:10px;font-size:17px}
+footer{text-align:center;color:#7185a4;padding:35px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Mis <span>Finanzas</span></div>
+  <div class="info">Panel personal</div>
+</header>
+<main>
+  <h1>Tu resumen financiero</h1>
+  <p class="sub">Controla tus ingresos y gastos desde un solo lugar.</p>
+
+  <div class="grid">
+    <div class="card">
+      <h3>Saldo disponible</h3>
+      <div class="amount">— €</div>
+      <p class="info">Pendiente de conectar tu cuenta.</p>
+    </div>
+    <div class="card">
+      <h3>Ingresos del mes</h3>
+      <div class="amount blue">— €</div>
+      <p class="info">Se calcularán automáticamente.</p>
+    </div>
+    <div class="card">
+      <h3>Gastos del mes</h3>
+      <div class="amount">— €</div>
+      <p class="info">Se calcularán automáticamente.</p>
+    </div>
+  </div>
+
+  <div class="section card">
+    <h3>Mi cuenta bancaria</h3>
+    <div class="account">
+      <div class="bank">i</div>
+      <div>
+        <strong>Imagin</strong>
+        <div class="info">Una cuenta bancaria seleccionada</div>
+      </div>
+    </div>
+    <p style="margin-top:20px"><span class="status">Conexión pendiente</span></p>
+    <p class="info">La conexión bancaria segura se configurará en el siguiente paso. Todavía no se están importando movimientos.</p>
+  </div>
+
+  <div class="section card">
+    <h3>Últimos movimientos</h3>
+    <div class="empty">
+      <strong>Aún no hay movimientos</strong>
+      Cuando conectemos Imagin, tus operaciones aparecerán aquí automáticamente.
+    </div>
+  </div>
+
+  <div class="section card">
+    <h3>Sincronización con Google Sheets</h3>
+    <p class="info">Utilizaremos tu hoja de cálculo actual para guardar los movimientos y mantenerla actualizada.</p>
+    <span class="status">Pendiente de configurar</span>
+  </div>
+</main>
+<footer>Mis Finanzas · Gestión personal de gastos e ingresos</footer>
+</body>
+</html>
