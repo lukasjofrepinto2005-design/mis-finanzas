@@ -207,5 +207,185 @@ client.auth.getSession().then(({ data }) => {
   }
 });
 </script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://loskjacckkmpipprqbyf.supabase.co";
+const SUPABASE_KEY = "PEGA_AQUI_TU_CLAVE_PUBLICA";
+
+const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const loginSection = document.getElementById("login");
+const dashboard = document.getElementById("dashboard");
+const userbar = document.getElementById("userbar");
+const message = document.getElementById("message");
+
+function showLogin(error = "") {
+  loginSection.classList.remove("hidden");
+  dashboard.classList.add("hidden");
+  userbar.classList.add("hidden");
+  message.textContent = error;
+}
+
+function euros(value) {
+  return Number(value).toLocaleString("es-ES", {
+    style: "currency",
+    currency: "EUR"
+  });
+}
+
+async function loadTransactions(user) {
+  const { data, error } = await client
+    .from("transactions")
+    .select("transaction_date, description, merchant, amount, currency, category, type")
+    .eq("user_id", user.id)
+    .order("transaction_date", { ascending: false })
+    .limit(500);
+
+  if (error) {
+    console.error(error);
+    return;
+  }
+
+  const transactions = data || [];
+  const now = new Date();
+  const month = now.getMonth();
+  const year = now.getFullYear();
+
+  const monthly = transactions.filter(t => {
+    const date = new Date(t.transaction_date);
+    return date.getMonth() === month && date.getFullYear() === year;
+  });
+
+  const income = monthly
+    .filter(t => t.type === "income")
+    .reduce((sum, t) => sum + Number(t.amount), 0);
+
+  const expenses = monthly
+    .filter(t => t.type === "expense")
+    .reduce((sum, t) => sum + Number(t.amount), 0);
+
+  const net = transactions.reduce((sum, t) => {
+    return sum + (t.type === "income" ? Number(t.amount) : -Number(t.amount));
+  }, 0);
+
+  const amounts = document.querySelectorAll(".grid .amount");
+  amounts[0].textContent = euros(net);
+  amounts[1].textContent = euros(income);
+  amounts[2].textContent = euros(expenses);
+
+  const movementBox = document.querySelectorAll(".section.card")[1];
+  if (!transactions.length) {
+    movementBox.innerHTML = `
+      <h3>Últimos movimientos</h3>
+      <div class="empty">
+        <strong>Aún no hay movimientos</strong>
+        Cuando importemos tus operaciones bancarias, aparecerán aquí.
+      </div>`;
+    return;
+  }
+
+  movementBox.innerHTML = `
+    <h3>Últimos movimientos</h3>
+    <div style="overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse;text-align:left">
+        <thead>
+          <tr style="color:#a9bddb">
+            <th style="padding:12px 6px">Fecha</th>
+            <th style="padding:12px 6px">Concepto</th>
+            <th style="padding:12px 6px">Categoría</th>
+            <th style="padding:12px 6px;text-align:right">Importe</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${transactions.slice(0,20).map(t => `
+            <tr style="border-top:1px solid #203b60">
+              <td style="padding:12px 6px;white-space:nowrap">
+                ${new Date(t.transaction_date).toLocaleDateString("es-ES")}
+              </td>
+              <td style="padding:12px 6px">
+                ${escapeHTML(t.merchant || t.description || "Movimiento")}
+              </td>
+              <td style="padding:12px 6px">${escapeHTML(t.category || "Sin categoría")}</td>
+              <td style="padding:12px 6px;text-align:right;white-space:nowrap;color:${t.type === "income" ? "#48a0ff" : "#eef4ff"}">
+                ${t.type === "income" ? "+" : "-"}${euros(Math.abs(Number(t.amount)))}
+              </td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;",
+    '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+async function showDashboard(user) {
+  loginSection.classList.add("hidden");
+  dashboard.classList.remove("hidden");
+  userbar.classList.remove("hidden");
+
+  document.getElementById("useremail").textContent = user.email || "";
+  document.getElementById("welcome").textContent =
+    "Sesión iniciada: " + (user.email || "");
+
+  const { data: profile } = await client
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (profile?.role === "admin") {
+    document.getElementById("welcome").textContent =
+      "Cuenta de administrador · " + user.email;
+  }
+
+  await loadTransactions(user);
+}
+
+document.getElementById("loginForm").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const button = document.getElementById("loginButton");
+  button.disabled = true;
+  button.textContent = "Entrando...";
+  message.textContent = "";
+
+  const { data, error } = await client.auth.signInWithPassword({
+    email: document.getElementById("email").value.trim(),
+    password: document.getElementById("password").value
+  });
+
+  button.disabled = false;
+  button.textContent = "Entrar";
+
+  if (error) {
+    showLogin("No se pudo iniciar sesión. Comprueba tus datos.");
+    return;
+  }
+
+  await showDashboard(data.user);
+});
+
+document.getElementById("logout").addEventListener("click", async () => {
+  await client.auth.signOut();
+  showLogin();
+});
+
+client.auth.onAuthStateChange((event, session) => {
+  if (event === "SIGNED_OUT") showLogin();
+});
+
+client.auth.getSession().then(({ data }) => {
+  if (data.session?.user) showDashboard(data.session.user);
+  else showLogin();
+});
+</script>
+</body>
+</html>
+
 </body>
 </html>
