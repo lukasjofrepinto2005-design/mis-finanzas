@@ -298,22 +298,37 @@ document.getElementById("logout").addEventListener("click", async () => {
   showLogin();
 });
 
-document.getElementById("connectBank").addEventListener("click", async () => {
-  if (!currentUser) return;
 
+document.getElementById("connectBank").addEventListener("click", async () => {
   const button = document.getElementById("connectBank");
+
   button.disabled = true;
   button.textContent = "Preparando conexión...";
   bankMessage.textContent = "";
 
   try {
-    const { data, error } = await client.functions.invoke("enablebanking", {
-      body: {}
-    });
+    const { data: sessionData, error: sessionError } =
+      await client.auth.getSession();
+
+    const accessToken = sessionData.session?.access_token;
+
+    if (sessionError || !accessToken) {
+      throw new Error("Sesión caducada. Vuelve a iniciar sesión.");
+    }
+
+    const { data, error } = await client.functions.invoke(
+      "enablebanking",
+      {
+        body: {},
+        headers: {
+          Authorization: `Bearer ${accessToken}`
+        }
+      }
+    );
 
     if (error) throw error;
 
-    if (!data || !data.url) {
+    if (!data?.url) {
       throw new Error(data?.error || "No se recibió el enlace bancario.");
     }
 
@@ -321,12 +336,12 @@ document.getElementById("connectBank").addEventListener("click", async () => {
 
   } catch (error) {
     console.error(error);
-    bankMessage.textContent =
-      "No se pudo iniciar la conexión. Comprueba la función enablebanking.";
+    bankMessage.textContent = error.message;
     button.disabled = false;
     button.textContent = "Conectar Imagin";
   }
 });
+
 
 client.auth.onAuthStateChange((event, session) => {
   if (event === "SIGNED_OUT") {
