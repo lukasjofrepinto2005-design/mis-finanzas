@@ -35,8 +35,10 @@ label{font-size:13px;color:#a9bddb}
 .auth{max-width:430px;margin:65px auto;padding:28px}
 .auth h1{font-size:25px}
 .hidden{display:none!important}
-#message{font-size:13px;color:#ffbd83;line-height:1.5;margin-top:12px}
+#message,#bankMessage{font-size:13px;color:#ffbd83;line-height:1.5;margin-top:12px}
 .userbar{display:flex;align-items:center;gap:12px}
+table{width:100%;border-collapse:collapse;text-align:left}
+th,td{padding:12px 6px;border-bottom:1px solid #203b60}
 @media(max-width:600px){header{padding:18px 5%;flex-wrap:wrap}.userbar{width:100%;justify-content:space-between}main{margin-top:25px}}
 </style>
 </head>
@@ -71,19 +73,17 @@ label{font-size:13px;color:#a9bddb}
 
   <div class="grid">
     <div class="card">
-      <h3>Saldo disponible</h3>
-      <div class="amount">— €</div>
-      <p class="info">Pendiente de conectar tu cuenta.</p>
+      <h3>Saldo neto de movimientos</h3>
+      <div id="balance" class="amount">— €</div>
+      <p class="info">Calculado con los movimientos importados.</p>
     </div>
     <div class="card">
       <h3>Ingresos del mes</h3>
-      <div class="amount blue">— €</div>
-      <p class="info">Se calcularán automáticamente.</p>
+      <div id="income" class="amount blue">— €</div>
     </div>
     <div class="card">
       <h3>Gastos del mes</h3>
-      <div class="amount">— €</div>
-      <p class="info">Se calcularán automáticamente.</p>
+      <div id="expenses" class="amount">— €</div>
     </div>
   </div>
 
@@ -93,18 +93,21 @@ label{font-size:13px;color:#a9bddb}
       <div class="bank">i</div>
       <div>
         <strong>Imagin</strong>
-        <div class="info">Cuenta bancaria pendiente de conectar</div>
+        <div id="bankStatus" class="info">Cuenta bancaria pendiente de conectar</div>
       </div>
     </div>
-    <p style="margin-top:20px"><span class="status">Conexión pendiente</span></p>
-    <p class="info">Todavía no se están importando movimientos.</p>
+    <p style="margin-top:20px">
+      <span id="bankBadge" class="status">Conexión pendiente</span>
+    </p>
+    <button id="connectBank">Conectar Imagin</button>
+    <p id="bankMessage"></p>
   </div>
 
   <div class="section card">
     <h3>Últimos movimientos</h3>
-    <div class="empty">
+    <div id="movementBox" class="empty">
       <strong>Aún no hay movimientos</strong>
-      Cuando configuremos la conexión bancaria, tus operaciones aparecerán aquí.
+      Cuando importemos tus operaciones bancarias, aparecerán aquí.
     </div>
   </div>
 
@@ -122,108 +125,22 @@ label{font-size:13px;color:#a9bddb}
 const SUPABASE_URL = "https://loskjacckkmpipprqbyf.supabase.co";
 const SUPABASE_KEY = "sb_publishable_39ez5JmrBwAFtP_wT5UOdQ_WoJ4a6HO";
 
-const client = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
-
-const loginSection = document.getElementById("login");
-const dashboard = document.getElementById("dashboard");
-const userbar = document.getElementById("userbar");
-const message = document.getElementById("message");
-
-function showLogin(error = "") {
-  loginSection.classList.remove("hidden");
-  dashboard.classList.add("hidden");
-  userbar.classList.add("hidden");
-  message.textContent = error;
-}
-
-async function showDashboard(user) {
-  loginSection.classList.add("hidden");
-  dashboard.classList.remove("hidden");
-  userbar.classList.remove("hidden");
-  document.getElementById("useremail").textContent = user.email || "";
-  document.getElementById("welcome").textContent =
-    "Sesión iniciada: " + (user.email || "");
-
-  const { data: profile, error } = await client
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (!error && profile?.role === "admin") {
-    document.getElementById("welcome").textContent =
-      "Cuenta de administrador · " + user.email;
-  }
-}
-
-document.getElementById("loginForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-
-  const button = document.getElementById("loginButton");
-  button.disabled = true;
-  button.textContent = "Entrando...";
-  message.textContent = "";
-
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value;
-
-  const { data, error } = await client.auth.signInWithPassword({
-    email,
-    password
-  });
-
-  button.disabled = false;
-  button.textContent = "Entrar";
-
-  if (error) {
-    showLogin("No se pudo iniciar sesión. Comprueba el correo y la contraseña.");
-    return;
-  }
-
-  await showDashboard(data.user);
-});
-
-document.getElementById("logout").addEventListener("click", async () => {
-  await client.auth.signOut();
-  showLogin();
-});
-
-client.auth.onAuthStateChange((event, session) => {
-  if (session?.user) {
-    showDashboard(session.user);
-  } else {
-    showLogin();
-  }
-});
-
-client.auth.getSession().then(({ data }) => {
-  if (data.session?.user) {
-    showDashboard(data.session.user);
-  } else {
-    showLogin();
-  }
-});
-</script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-const SUPABASE_URL = "https://loskjacckkmpipprqbyf.supabase.co";
-const SUPABASE_KEY = "PEGA_AQUI_TU_CLAVE_PUBLICA";
-
 const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const loginSection = document.getElementById("login");
 const dashboard = document.getElementById("dashboard");
 const userbar = document.getElementById("userbar");
 const message = document.getElementById("message");
+const bankMessage = document.getElementById("bankMessage");
+
+let currentUser = null;
 
 function showLogin(error = "") {
   loginSection.classList.remove("hidden");
   dashboard.classList.add("hidden");
   userbar.classList.add("hidden");
   message.textContent = error;
+  currentUser = null;
 }
 
 function euros(value) {
@@ -233,10 +150,20 @@ function euros(value) {
   });
 }
 
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
 async function loadTransactions(user) {
   const { data, error } = await client
     .from("transactions")
-    .select("transaction_date, description, merchant, amount, currency, category, type")
+    .select("transaction_date,description,merchant,amount,currency,category,type")
     .eq("user_id", user.id)
     .order("transaction_date", { ascending: false })
     .limit(500);
@@ -248,102 +175,98 @@ async function loadTransactions(user) {
 
   const transactions = data || [];
   const now = new Date();
-  const month = now.getMonth();
-  const year = now.getFullYear();
 
   const monthly = transactions.filter(t => {
     const date = new Date(t.transaction_date);
-    return date.getMonth() === month && date.getFullYear() === year;
+    return date.getMonth() === now.getMonth() &&
+           date.getFullYear() === now.getFullYear();
   });
 
   const income = monthly
     .filter(t => t.type === "income")
-    .reduce((sum, t) => sum + Number(t.amount), 0);
+    .reduce((sum,t) => sum + Number(t.amount), 0);
 
   const expenses = monthly
     .filter(t => t.type === "expense")
-    .reduce((sum, t) => sum + Number(t.amount), 0);
+    .reduce((sum,t) => sum + Number(t.amount), 0);
 
-  const net = transactions.reduce((sum, t) => {
-    return sum + (t.type === "income" ? Number(t.amount) : -Number(t.amount));
-  }, 0);
+  const net = transactions.reduce((sum,t) =>
+    sum + (t.type === "income" ? Number(t.amount) : -Number(t.amount)), 0
+  );
 
-  const amounts = document.querySelectorAll(".grid .amount");
-  amounts[0].textContent = euros(net);
-  amounts[1].textContent = euros(income);
-  amounts[2].textContent = euros(expenses);
+  document.getElementById("balance").textContent = euros(net);
+  document.getElementById("income").textContent = euros(income);
+  document.getElementById("expenses").textContent = euros(expenses);
 
-  const movementBox = document.querySelectorAll(".section.card")[1];
+  const box = document.getElementById("movementBox");
+
   if (!transactions.length) {
-    movementBox.innerHTML = `
-      <h3>Últimos movimientos</h3>
-      <div class="empty">
-        <strong>Aún no hay movimientos</strong>
-        Cuando importemos tus operaciones bancarias, aparecerán aquí.
-      </div>`;
+    box.className = "empty";
+    box.innerHTML = "<strong>Aún no hay movimientos</strong>Cuando importemos tus operaciones bancarias, aparecerán aquí.";
     return;
   }
 
-  movementBox.innerHTML = `
-    <h3>Últimos movimientos</h3>
-    <div style="overflow-x:auto">
-      <table style="width:100%;border-collapse:collapse;text-align:left">
-        <thead>
-          <tr style="color:#a9bddb">
-            <th style="padding:12px 6px">Fecha</th>
-            <th style="padding:12px 6px">Concepto</th>
-            <th style="padding:12px 6px">Categoría</th>
-            <th style="padding:12px 6px;text-align:right">Importe</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${transactions.slice(0,20).map(t => `
-            <tr style="border-top:1px solid #203b60">
-              <td style="padding:12px 6px;white-space:nowrap">
-                ${new Date(t.transaction_date).toLocaleDateString("es-ES")}
-              </td>
-              <td style="padding:12px 6px">
-                ${escapeHTML(t.merchant || t.description || "Movimiento")}
-              </td>
-              <td style="padding:12px 6px">${escapeHTML(t.category || "Sin categoría")}</td>
-              <td style="padding:12px 6px;text-align:right;white-space:nowrap;color:${t.type === "income" ? "#48a0ff" : "#eef4ff"}">
-                ${t.type === "income" ? "+" : "-"}${euros(Math.abs(Number(t.amount)))}
-              </td>
-            </tr>
-          `).join("")}
-        </tbody>
-      </table>
-    </div>`;
+  box.className = "";
+  box.style.overflowX = "auto";
+  box.innerHTML = `
+    <table>
+      <thead><tr>
+        <th>Fecha</th><th>Concepto</th><th>Categoría</th><th style="text-align:right">Importe</th>
+      </tr></thead>
+      <tbody>
+      ${transactions.slice(0,20).map(t => `
+        <tr>
+          <td>${new Date(t.transaction_date).toLocaleDateString("es-ES")}</td>
+          <td>${escapeHTML(t.merchant || t.description || "Movimiento")}</td>
+          <td>${escapeHTML(t.category || "Sin categoría")}</td>
+          <td style="text-align:right;white-space:nowrap;color:${t.type === "income" ? "#48a0ff" : "#eef4ff"}">
+            ${t.type === "income" ? "+" : "-"}${euros(Math.abs(Number(t.amount)))}
+          </td>
+        </tr>`).join("")}
+      </tbody>
+    </table>`;
 }
 
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;",
-    '"': "&quot;", "'": "&#39;"
-  })[char]);
+async function loadBankStatus(user) {
+  const { data, error } = await client
+    .from("bank_connections")
+    .select("id,status,bank_name")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(1);
+
+  if (error) {
+    console.error(error);
+    return;
+  }
+
+  const connected = data && data.length > 0 &&
+    data[0].status === "connected";
+
+  document.getElementById("bankStatus").textContent =
+    connected ? "Cuenta bancaria conectada" : "Cuenta bancaria pendiente de conectar";
+
+  document.getElementById("bankBadge").textContent =
+    connected ? "Conectada" : "Conexión pendiente";
+
+  document.getElementById("connectBank").textContent =
+    connected ? "Volver a conectar Imagin" : "Conectar Imagin";
 }
 
 async function showDashboard(user) {
+  currentUser = user;
   loginSection.classList.add("hidden");
   dashboard.classList.remove("hidden");
   userbar.classList.remove("hidden");
 
   document.getElementById("useremail").textContent = user.email || "";
   document.getElementById("welcome").textContent =
-    "Sesión iniciada: " + (user.email || "");
+    "Cuenta de administrador · " + (user.email || "");
 
-  const { data: profile } = await client
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (profile?.role === "admin") {
-    document.getElementById("welcome").textContent =
-      "Cuenta de administrador · " + user.email;
-  }
-
-  await loadTransactions(user);
+  await Promise.all([
+    loadTransactions(user),
+    loadBankStatus(user)
+  ]);
 }
 
 document.getElementById("loginForm").addEventListener("submit", async event => {
@@ -363,7 +286,7 @@ document.getElementById("loginForm").addEventListener("submit", async event => {
   button.textContent = "Entrar";
 
   if (error) {
-    showLogin("No se pudo iniciar sesión. Comprueba tus datos.");
+    showLogin("No se pudo iniciar sesión. Comprueba el correo y la contraseña.");
     return;
   }
 
@@ -375,8 +298,40 @@ document.getElementById("logout").addEventListener("click", async () => {
   showLogin();
 });
 
+document.getElementById("connectBank").addEventListener("click", async () => {
+  if (!currentUser) return;
+
+  const button = document.getElementById("connectBank");
+  button.disabled = true;
+  button.textContent = "Preparando conexión...";
+  bankMessage.textContent = "";
+
+  try {
+    const { data, error } = await client.functions.invoke("enablebanking", {
+      body: {}
+    });
+
+    if (error) throw error;
+
+    if (!data || !data.url) {
+      throw new Error(data?.error || "No se recibió el enlace bancario.");
+    }
+
+    window.location.href = data.url;
+
+  } catch (error) {
+    console.error(error);
+    bankMessage.textContent =
+      "No se pudo iniciar la conexión. Comprueba la función enablebanking.";
+    button.disabled = false;
+    button.textContent = "Conectar Imagin";
+  }
+});
+
 client.auth.onAuthStateChange((event, session) => {
-  if (event === "SIGNED_OUT") showLogin();
+  if (event === "SIGNED_OUT") {
+    showLogin();
+  }
 });
 
 client.auth.getSession().then(({ data }) => {
@@ -384,8 +339,5 @@ client.auth.getSession().then(({ data }) => {
   else showLogin();
 });
 </script>
-</body>
-</html>
-
 </body>
 </html>
