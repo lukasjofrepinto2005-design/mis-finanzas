@@ -39,7 +39,11 @@ label{font-size:13px;color:#a9bddb}
 .userbar{display:flex;align-items:center;gap:12px}
 table{width:100%;border-collapse:collapse;text-align:left}
 th,td{padding:12px 6px;border-bottom:1px solid #203b60}
-@media(max-width:600px){header{padding:18px 5%;flex-wrap:wrap}.userbar{width:100%;justify-content:space-between}main{margin-top:25px}}
+@media(max-width:600px){
+  header{padding:18px 5%;flex-wrap:wrap}
+  .userbar{width:100%;justify-content:space-between}
+  main{margin-top:25px}
+}
 </style>
 </head>
 <body>
@@ -75,7 +79,7 @@ th,td{padding:12px 6px;border-bottom:1px solid #203b60}
     <div class="card">
       <h3>Saldo neto de movimientos</h3>
       <div id="balance" class="amount">— €</div>
-      <p class="info">Calculado con los movimientos importados.</p>
+      <p class="info">Consulta el saldo real de cada cuenta abajo.</p>
     </div>
     <div class="card">
       <h3>Ingresos del mes</h3>
@@ -104,7 +108,7 @@ th,td{padding:12px 6px;border-bottom:1px solid #203b60}
   </div>
 
   <div class="section card">
-    <h3>Últimos movimientos</h3>
+    <h3>Últimos movimientos por cuenta</h3>
     <div id="movementBox" class="empty">
       <strong>Aún no hay movimientos</strong>
       Cuando importemos tus operaciones bancarias, aparecerán aquí.
@@ -160,71 +164,136 @@ function escapeHTML(value) {
   })[char]);
 }
 
+// CARGAR LAS DOS CUENTAS Y SUS MOVIMIENTOS POR SEPARADO
 async function loadTransactions(user) {
-  const { data, error } = await client
-    .from("transactions")
-    .select("transaction_date,description,merchant,amount,currency,category,type")
+  const { data: connections, error: connectionError } = await client
+    .from("bank_connections")
+    .select("id,status,account_balances")
     .eq("user_id", user.id)
+    .eq("status", "connected")
+    .order("created_at", { ascending: false })
+    .limit(1);
+
+  if (connectionError) {
+    console.error(connectionError);
+    document.getElementById("movementBox").textContent =
+      "Error al consultar la conexión bancaria.";
+    return;
+  }
+
+  if (!connections || !connections.length) {
+    document.getElementById("movementBox").textContent =
+      "No se encontró una conexión bancaria.";
+    return;
+  }
+
+  const connection = connections[0];
+  const accounts = connection.account_balances || [];
+
+  const { data: transactions, error } = await client
+    .from("transactions")
+    .select("external_id,transaction_date,description,merchant,amount,currency,category,type")
+    .eq("user_id", user.id)
+    .eq("bank_connection_id", connection.id)
     .order("transaction_date", { ascending: false })
     .limit(500);
 
   if (error) {
     console.error(error);
+    document.getElementById("movementBox").textContent =
+      "Error al cargar los movimientos.";
     return;
   }
 
-  const transactions = data || [];
   const now = new Date();
-
-  const monthly = transactions.filter(t => {
-    const date = new Date(t.transaction_date);
-    return date.getMonth() === now.getMonth() &&
-           date.getFullYear() === now.getFullYear();
-  });
-
-  const income = monthly
-    .filter(t => t.type === "income")
-    .reduce((sum,t) => sum + Number(t.amount), 0);
-
-  const expenses = monthly
-    .filter(t => t.type === "expense")
-    .reduce((sum,t) => sum + Number(t.amount), 0);
-
-  const net = transactions.reduce((sum,t) =>
-    sum + (t.type === "income" ? Number(t.amount) : -Number(t.amount)), 0
-  );
-
-  document.getElementById("balance").textContent = euros(net);
-  document.getElementById("income").textContent = euros(income);
-  document.getElementById("expenses").textContent = euros(expenses);
-
   const box = document.getElementById("movementBox");
 
-  if (!transactions.length) {
+  document.getElementById("balance").textContent = "Por cuenta";
+  document.getElementById("income").textContent = "Por cuenta";
+  document.getElementById("expenses").textContent = "Por cuenta";
+
+  if (!accounts.length) {
     box.className = "empty";
-    box.innerHTML = "<strong>Aún no hay movimientos</strong>Cuando importemos tus operaciones bancarias, aparecerán aquí.";
+    box.textContent = "No se han encontrado los saldos de las cuentas.";
     return;
   }
 
   box.className = "";
   box.style.overflowX = "auto";
-  box.innerHTML = `
-    <table>
-      <thead><tr>
-        <th>Fecha</th><th>Concepto</th><th>Categoría</th><th style="text-align:right">Importe</th>
-      </tr></thead>
-      <tbody>
-      ${transactions.slice(0,20).map(t => `
-        <tr>
-          <td>${new Date(t.transaction_date).toLocaleDateString("es-ES")}</td>
-          <td>${escapeHTML(t.merchant || t.description || "Movimiento")}</td>
-          <td>${escapeHTML(t.category || "Sin categoría")}</td>
-          <td style="text-align:right;white-space:nowrap;color:${t.type === "income" ? "#48a0ff" : "#eef4ff"}">
-            ${t.type === "income" ? "+" : "-"}${euros(Math.abs(Number(t.amount)))}
-          </td>
-        </tr>`).join("")}
-      </tbody>
-    </table>`;
+
+  box.innerHTML = accounts.map((account, index) => {
+    const uid = account.account_uid;
+
+    const accountTransactions = (transactions || []).filter(t =>
+      String(t.external_id || "").startsWith(uid + ":")
+    );
+
+    const balance = (account.balances || []).find(b =>
+      b.balance_type === "CLBD"
+    );
+
+    const balanceAmount = balance
+      ? euros(Number(balance.balance_amount.amount))
+      : "No disponible";
+
+    const monthly = accountTransactions.filter(t => {
+      const date = new Date(t.transaction_date);
+      return date.getMonth() === now.getMonth() &&
+             date.getFullYear() === now.getFullYear();
+    });
+
+    const income = monthly
+      .filter(t => t.type === "income")
+      .reduce((sum, t) => sum + Number(t.amount), 0);
+
+    const expenses = monthly
+      .filter(t => t.type === "expense")
+      .reduce((sum, t) => sum + Number(t.amount), 0);
+
+    const rows = accountTransactions.slice(0, 20).map(t => `
+      <tr>
+        <td>${new Date(t.transaction_date).toLocaleDateString("es-ES")}</td>
+        <td>${escapeHTML(t.merchant || t.description || "Movimiento")}</td>
+        <td>${escapeHTML(t.category || "Sin categoría")}</td>
+        <td style="text-align:right;white-space:nowrap;color:${t.type === "income" ? "#48a0ff" : "#eef4ff"}">
+          ${t.type === "income" ? "+" : "-"}${euros(Math.abs(Number(t.amount)))}
+        </td>
+      </tr>
+    `).join("");
+
+    return `
+      <div class="section card" style="margin-bottom:20px">
+        <h3>Cuenta ${index + 1} · Imagin</h3>
+
+        <p class="info">Saldo bancario</p>
+        <div class="amount">${balanceAmount}</div>
+
+        <p class="info">
+          Ingresos del mes: <strong>${euros(income)}</strong><br>
+          Gastos del mes: <strong>${euros(expenses)}</strong>
+        </p>
+
+        <h3>Movimientos de esta cuenta</h3>
+
+        ${rows ? `
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Concepto</th>
+                <th>Categoría</th>
+                <th style="text-align:right">Importe</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+          <p class="info">Mostrando hasta 20 movimientos.</p>
+        ` : `
+          <p class="info">No hay movimientos para esta cuenta.</p>
+        `}
+      </div>
+    `;
+  }).join("");
 }
 
 async function loadBankStatus(user) {
@@ -298,10 +367,8 @@ document.getElementById("logout").addEventListener("click", async () => {
   showLogin();
 });
 
-
 document.getElementById("connectBank").addEventListener("click", async () => {
   const button = document.getElementById("connectBank");
-
   button.disabled = true;
   button.textContent = "Preparando conexión...";
   bankMessage.textContent = "";
@@ -333,7 +400,6 @@ document.getElementById("connectBank").addEventListener("click", async () => {
     }
 
     window.location.href = data.url;
-
   } catch (error) {
     console.error(error);
     bankMessage.textContent = error.message;
@@ -341,7 +407,6 @@ document.getElementById("connectBank").addEventListener("click", async () => {
     button.textContent = "Conectar Imagin";
   }
 });
-
 
 client.auth.onAuthStateChange((event, session) => {
   if (event === "SIGNED_OUT") {
