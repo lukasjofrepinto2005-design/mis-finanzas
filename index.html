@@ -17,6 +17,8 @@ body{
   font-family:Arial,sans-serif
 }
 
+body.search-open{overflow:hidden}
+
 header{
   padding:24px 7%;
   display:flex;
@@ -173,11 +175,20 @@ label{
 
 /* SELECTOR DE CUENTAS */
 
+.account-selector-row{
+  display:flex;
+  align-items:stretch;
+  gap:10px;
+  margin-bottom:20px
+}
+
 .account-selector{
   display:grid;
   grid-template-columns:1fr 1fr;
   gap:12px;
-  margin-bottom:20px
+  flex:1;
+  min-width:0;
+  margin:0
 }
 
 .account-tab{
@@ -194,6 +205,19 @@ label{
   background:#2785ed;
   color:white;
   border-color:#2785ed
+}
+
+.search-open-button{
+  background:#172e4d;
+  border:1px solid #29466b;
+  color:#dceaff;
+  padding:12px 17px;
+  white-space:nowrap;
+  border-radius:10px
+}
+
+.search-open-button:hover{
+  background:#203d62
 }
 
 /* SALDO */
@@ -292,11 +316,245 @@ label{
   color:#69adff
 }
 
-.more-button:hover{
-  background:#17385e
+.more-button:hover{background:#17385e}
+
+/* PANTALLA COMPLETA DE BUSCAR */
+
+.search-screen{
+  position:fixed;
+  inset:0;
+  z-index:1000;
+  background:#0b1220;
+  color:#eef4ff;
+  overflow-y:auto;
+  padding:24px 20px 45px;
+}
+
+.search-container{
+  width:100%;
+  max-width:760px;
+  margin:0 auto
+}
+
+.search-top{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:25px
+}
+
+.search-top h2{
+  margin:0;
+  font-size:24px;
+  font-weight:600
+}
+
+.search-close{
+  background:transparent;
+  color:#94a3b8;
+  font-size:25px;
+  padding:5px 10px
+}
+
+.search-account-selector{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px
+}
+
+.search-account-selector .account-tab{
+  background:#172033;
+  border-color:transparent;
+  color:#cbd5e1
+}
+
+.search-account-selector .account-tab.active{
+  background:#1d4ed8;
+  color:white
+}
+
+.search-balance{
+  padding:26px 0 22px
+}
+
+.search-balance-label{
+  color:#94a3b8;
+  font-size:12px;
+  margin-bottom:10px
+}
+
+.search-balance-value{
+  font-size:34px;
+  font-weight:bold;
+  overflow-wrap:anywhere
+}
+
+.search-divider{
+  border:0;
+  border-top:1px solid #263244;
+  margin:0 0 20px
+}
+
+.search-input-wrap{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  background:#172033;
+  border-radius:10px;
+  padding:0 13px;
+  margin-bottom:18px
+}
+
+.search-input-wrap span{
+  color:#94a3b8;
+  font-size:20px
+}
+
+.search-input-wrap input{
+  background:transparent;
+  border:0;
+  outline:none;
+  box-shadow:none;
+  margin:0;
+  padding:15px 0;
+  font-size:15px
+}
+
+.search-input-wrap input::placeholder{
+  color:#94a3b8
+}
+
+.search-filter-label{
+  font-size:14px;
+  font-weight:bold;
+  margin:20px 0 12px
+}
+
+.search-type-row{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px
+}
+
+.search-chip{
+  background:#172033;
+  color:#cbd5e1;
+  padding:11px 8px;
+  border-radius:30px;
+  font-size:13px;
+  font-weight:normal;
+  border:1px solid transparent
+}
+
+.search-chip.active{
+  background:#1d4ed8;
+  color:white
+}
+
+.search-period-row{
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:7px
+}
+
+.search-period-row .search-chip{
+  border-radius:8px;
+  font-size:12px;
+  padding:11px 4px
+}
+
+.custom-date-toggle{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  width:100%;
+  background:#172033;
+  color:#e2e8f0;
+  font-size:13px;
+  font-weight:normal;
+  text-align:left;
+  margin-top:12px;
+  padding:14px;
+  border-radius:8px
+}
+
+.custom-date-fields{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+  margin-top:12px
+}
+
+.custom-date-fields input{
+  margin:7px 0 0;
+  background:#172033;
+  border-color:#263244;
+  color:white;
+  color-scheme:dark
+}
+
+.search-results-heading{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin:24px 0 8px
+}
+
+.search-results-heading h3{
+  margin:0;
+  font-size:17px
+}
+
+.search-result-count{
+  color:#94a3b8;
+  font-size:12px
+}
+
+.search-results .movement-row{
+  border-bottom:1px solid #263244;
+  padding:17px 2px
+}
+
+.search-results .movement-name{
+  font-weight:500;
+  font-size:14px
+}
+
+.search-results .movement-amount{
+  font-size:14px
+}
+
+.search-no-results{
+  text-align:center;
+  padding:35px 10px;
+  color:#94a3b8;
+  font-size:14px
+}
+
+.search-bottom{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:15px;
+  padding-top:22px
+}
+
+.search-text-button{
+  background:transparent;
+  color:#60a5fa;
+  padding:8px 0;
+  font-size:13px
+}
+
+.search-close-bottom{
+  background:transparent;
+  color:#94a3b8;
+  padding:8px 0;
+  font-size:13px
 }
 
 @media(max-width:600px){
+
   header{
     padding:18px 5%;
     flex-wrap:wrap
@@ -314,6 +572,32 @@ label{
   .balance-value{font-size:30px}
 
   .movement-row{padding:14px 0}
+
+  .account-selector-row{gap:7px}
+
+  .account-selector{gap:7px}
+
+  .account-tab{padding:12px 7px;font-size:13px}
+
+  .search-open-button{
+    padding:10px 12px;
+    font-size:13px
+  }
+
+  .search-screen{
+    padding:19px 17px 35px
+  }
+
+  .search-top h2{font-size:22px}
+
+  .search-balance-value{font-size:31px}
+
+  .search-period-row{gap:5px}
+
+  .search-period-row .search-chip{
+    font-size:11px;
+    padding:10px 2px
+  }
 }
 </style>
 </head>
@@ -356,13 +640,21 @@ label{
 
   <p id="welcome" class="info"></p>
 
-  <!-- CUENTAS Y MOVIMIENTOS -->
-
   <div class="section card">
 
     <h3>Selecciona tu cuenta</h3>
 
-    <div id="accountSelector" class="account-selector"></div>
+    <div class="account-selector-row">
+      <div id="accountSelector" class="account-selector"></div>
+
+      <button
+        type="button"
+        id="openSearch"
+        class="search-open-button"
+      >
+        Buscar
+      </button>
+    </div>
 
     <div class="balance-panel">
       <div class="balance-label">SALDO ACTUAL · IMAGIN</div>
@@ -387,8 +679,6 @@ label{
     </div>
 
   </div>
-
-  <!-- ESTADO DEL BANCO -->
 
   <div class="section card">
     <h3>Mi cuenta bancaria</h3>
@@ -415,8 +705,6 @@ label{
     <p id="bankMessage"></p>
   </div>
 
-  <!-- GOOGLE SHEETS -->
-
   <div class="section card">
     <h3>Sincronización con Google Sheets</h3>
 
@@ -428,6 +716,138 @@ label{
   </div>
 
 </main>
+
+<!-- PANTALLA COMPLETA DE BUSCAR -->
+
+<section id="searchScreen" class="search-screen hidden">
+
+  <div class="search-container">
+
+    <div class="search-top">
+      <h2>Buscar</h2>
+
+      <button
+        type="button"
+        id="closeSearch"
+        class="search-close"
+        aria-label="Cerrar búsqueda"
+      >×</button>
+    </div>
+
+    <div id="searchAccountSelector" class="search-account-selector"></div>
+
+    <div class="search-balance">
+      <div id="searchBalanceLabel" class="search-balance-label">
+        SALDO TOTAL · CUENTA 1
+      </div>
+
+      <div id="searchBalance" class="search-balance-value">
+        — €
+      </div>
+    </div>
+
+    <hr class="search-divider">
+
+    <div class="search-input-wrap">
+      <span>⌕</span>
+      <input
+        id="movementSearch"
+        type="search"
+        placeholder="Nombre, concepto o importe..."
+        autocomplete="off"
+      >
+    </div>
+
+    <div class="search-filter-label">Tipo de movimiento</div>
+
+    <div class="search-type-row">
+      <button type="button" class="search-chip active" data-type="all">
+        Todos
+      </button>
+
+      <button type="button" class="search-chip" data-type="income">
+        Ingresos
+      </button>
+
+      <button type="button" class="search-chip" data-type="expense">
+        Gastos
+      </button>
+    </div>
+
+    <div class="search-filter-label">Periodo</div>
+
+    <div class="search-period-row">
+      <button type="button" class="search-chip" data-period="all">
+        Todo
+      </button>
+
+      <button type="button" class="search-chip active" data-period="month">
+        Este mes
+      </button>
+
+      <button type="button" class="search-chip" data-period="3months">
+        3 meses
+      </button>
+
+      <button type="button" class="search-chip" data-period="6months">
+        6 meses
+      </button>
+
+      <button type="button" class="search-chip" data-period="year">
+        Año
+      </button>
+    </div>
+
+    <button
+      type="button"
+      id="customDateToggle"
+      class="custom-date-toggle"
+    >
+      <span>Elegir fechas</span>
+      <span id="dateArrow">⌄</span>
+    </button>
+
+    <div id="customDateFields" class="custom-date-fields hidden">
+      <div>
+        <label for="dateFrom">Desde</label>
+        <input type="date" id="dateFrom">
+      </div>
+
+      <div>
+        <label for="dateTo">Hasta</label>
+        <input type="date" id="dateTo">
+      </div>
+    </div>
+
+    <div class="search-results-heading">
+      <h3>Movimientos</h3>
+      <span id="searchResultCount" class="search-result-count">
+        0 resultados
+      </span>
+    </div>
+
+    <div id="searchResults" class="search-results"></div>
+
+    <div class="search-bottom">
+      <button
+        type="button"
+        id="clearSearch"
+        class="search-text-button"
+      >
+        Limpiar filtros
+      </button>
+
+      <button
+        type="button"
+        id="closeSearchBottom"
+        class="search-close-bottom"
+      >
+        Cerrar búsqueda
+      </button>
+    </div>
+
+  </div>
+</section>
 
 <footer>
   Mis Finanzas · Gestión personal de gastos e ingresos
@@ -457,10 +877,17 @@ let dashboardTransactions = [];
 let selectedAccountIndex = 0;
 let showAllMovements = false;
 
+/* ESTADO DEL BUSCADOR */
+
+let searchType = "all";
+let searchPeriod = "month";
+let searchCustomDates = false;
+
 function showLogin(error = "") {
   loginSection.classList.remove("hidden");
   dashboard.classList.add("hidden");
   userbar.classList.add("hidden");
+  closeSearchScreen();
   message.textContent = error;
   currentUser = null;
 }
@@ -482,7 +909,77 @@ function escapeHTML(value) {
   })[char]);
 }
 
-// CARGAR LA CONEXIÓN Y SUS MOVIMIENTOS
+/* FECHAS */
+
+function dateOnly(value) {
+  if (!value) return "";
+
+  return String(value).slice(0, 10);
+}
+
+function localDateString(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function getPeriodRange(period) {
+
+  const today = new Date();
+  const end = localDateString(today);
+
+  if (period === "all") return null;
+
+  const startDate = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate()
+  );
+
+  if (period === "month") {
+    startDate.setDate(1);
+  }
+
+  if (period === "3months") {
+    startDate.setMonth(startDate.getMonth() - 3);
+  }
+
+  if (period === "6months") {
+    startDate.setMonth(startDate.getMonth() - 6);
+  }
+
+  if (period === "year") {
+    startDate.setMonth(0, 1);
+  }
+
+  return {
+    from: localDateString(startDate),
+    to: end
+  };
+}
+
+/* CUENTA Y MOVIMIENTOS DE ESA CUENTA */
+
+function getSelectedAccount() {
+  return dashboardAccounts[selectedAccountIndex] || null;
+}
+
+function getSelectedAccountTransactions() {
+
+  const account = getSelectedAccount();
+
+  if (!account) return [];
+
+  const uid = account.account_uid;
+
+  return dashboardTransactions.filter(t =>
+    String(t.external_id || "").startsWith(uid + ":")
+  );
+}
+
+/* CARGAR LA CONEXIÓN Y SUS MOVIMIENTOS */
 
 async function loadTransactions(user) {
 
@@ -543,7 +1040,7 @@ async function loadTransactions(user) {
   renderAccountDashboard();
 }
 
-// MOSTRAR EL SELECTOR Y LA CUENTA SELECCIONADA
+/* SELECTOR PRINCIPAL */
 
 function renderAccountDashboard() {
 
@@ -560,21 +1057,23 @@ function renderAccountDashboard() {
   `).join("");
 
   renderSelectedAccount();
+
+  if (!document.getElementById("searchScreen").classList.contains("hidden")) {
+    renderSearchAccountSelector();
+    renderSearchBalance();
+    renderSearchResults();
+  }
 }
 
-// MOSTRAR SOLO EL SALDO Y LOS MOVIMIENTOS DE UNA CUENTA
+/* SALDO Y MOVIMIENTOS PRINCIPALES */
 
 function renderSelectedAccount() {
 
-  const account = dashboardAccounts[selectedAccountIndex];
+  const account = getSelectedAccount();
 
   if (!account) return;
 
-  const uid = account.account_uid;
-
-  const accountTransactions = dashboardTransactions.filter(t =>
-    String(t.external_id || "").startsWith(uid + ":")
-  );
+  const accountTransactions = getSelectedAccountTransactions();
 
   const balance = (account.balances || []).find(b =>
     b.balance_type === "CLBD"
@@ -622,7 +1121,6 @@ function renderSelectedAccount() {
       : "";
 
     const isIncome = t.type === "income";
-
     const amount = euros(Math.abs(Number(t.amount)));
 
     return `
@@ -673,7 +1171,7 @@ function renderSelectedAccount() {
   `;
 }
 
-// CAMBIAR DE CUENTA
+/* CAMBIAR CUENTA EN LA PANTALLA PRINCIPAL */
 
 document.getElementById("accountSelector").addEventListener(
   "click",
@@ -690,7 +1188,7 @@ document.getElementById("accountSelector").addEventListener(
   }
 );
 
-// VER MÁS O MENOS MOVIMIENTOS
+/* VER MÁS O MENOS MOVIMIENTOS */
 
 document.getElementById("movementBox").addEventListener(
   "click",
@@ -704,7 +1202,367 @@ document.getElementById("movementBox").addEventListener(
   }
 );
 
-// ESTADO DE CONEXIÓN BANCARIA
+/* ABRIR Y CERRAR BUSCADOR */
+
+function openSearchScreen() {
+
+  if (!dashboardAccounts.length) return;
+
+  document.getElementById("searchScreen").classList.remove("hidden");
+  document.body.classList.add("search-open");
+
+  searchType = "all";
+  searchPeriod = "month";
+  searchCustomDates = false;
+
+  document.getElementById("movementSearch").value = "";
+  document.getElementById("dateFrom").value = "";
+  document.getElementById("dateTo").value = "";
+
+  updateSearchFilterButtons();
+  updateCustomDateVisibility();
+
+  renderSearchAccountSelector();
+  renderSearchBalance();
+  renderSearchResults();
+
+  document.getElementById("movementSearch").focus();
+}
+
+function closeSearchScreen() {
+  document.getElementById("searchScreen").classList.add("hidden");
+  document.body.classList.remove("search-open");
+}
+
+document.getElementById("openSearch").addEventListener(
+  "click",
+  openSearchScreen
+);
+
+document.getElementById("closeSearch").addEventListener(
+  "click",
+  closeSearchScreen
+);
+
+document.getElementById("closeSearchBottom").addEventListener(
+  "click",
+  closeSearchScreen
+);
+
+/* ESC PARA CERRAR */
+
+document.addEventListener("keydown", event => {
+
+  if (event.key === "Escape") {
+    closeSearchScreen();
+  }
+
+});
+
+/* SELECTOR DE CUENTA DENTRO DE BUSCAR */
+
+function renderSearchAccountSelector() {
+
+  const selector = document.getElementById("searchAccountSelector");
+
+  selector.innerHTML = dashboardAccounts.map((account, index) => `
+    <button
+      type="button"
+      class="account-tab ${index === selectedAccountIndex ? "active" : ""}"
+      data-search-account-index="${index}"
+    >
+      Cuenta ${index + 1}
+    </button>
+  `).join("");
+}
+
+document.getElementById("searchAccountSelector").addEventListener(
+  "click",
+  event => {
+
+    const button = event.target.closest("[data-search-account-index]");
+
+    if (!button) return;
+
+    selectedAccountIndex = Number(button.dataset.searchAccountIndex);
+    showAllMovements = false;
+
+    renderAccountDashboard();
+  }
+);
+
+/* SALDO REAL EN LA PANTALLA DE BUSCAR */
+
+function renderSearchBalance() {
+
+  const account = getSelectedAccount();
+
+  if (!account) return;
+
+  const balance = (account.balances || []).find(b =>
+    b.balance_type === "CLBD"
+  );
+
+  const balanceAmount = balance
+    ? euros(Number(balance.balance_amount.amount))
+    : "No disponible";
+
+  document.getElementById("searchBalanceLabel").textContent =
+    "SALDO TOTAL · CUENTA " + (selectedAccountIndex + 1);
+
+  document.getElementById("searchBalance").textContent =
+    balanceAmount;
+}
+
+/* BOTONES DE FILTRO */
+
+function updateSearchFilterButtons() {
+
+  document.querySelectorAll("[data-type]").forEach(button => {
+    button.classList.toggle(
+      "active",
+      button.dataset.type === searchType
+    );
+  });
+
+  document.querySelectorAll("[data-period]").forEach(button => {
+    button.classList.toggle(
+      "active",
+      !searchCustomDates && button.dataset.period === searchPeriod
+    );
+  });
+}
+
+document.querySelectorAll("[data-type]").forEach(button => {
+
+  button.addEventListener("click", () => {
+
+    searchType = button.dataset.type;
+
+    updateSearchFilterButtons();
+    renderSearchResults();
+
+  });
+
+});
+
+document.querySelectorAll("[data-period]").forEach(button => {
+
+  button.addEventListener("click", () => {
+
+    searchPeriod = button.dataset.period;
+    searchCustomDates = false;
+
+    updateSearchFilterButtons();
+    updateCustomDateVisibility();
+    renderSearchResults();
+
+  });
+
+});
+
+/* FECHAS PERSONALIZADAS */
+
+document.getElementById("customDateToggle").addEventListener(
+  "click",
+  () => {
+
+    searchCustomDates = !searchCustomDates;
+
+    if (searchCustomDates) {
+      searchPeriod = "all";
+    }
+
+    updateSearchFilterButtons();
+    updateCustomDateVisibility();
+    renderSearchResults();
+
+  }
+);
+
+function updateCustomDateVisibility() {
+
+  const fields = document.getElementById("customDateFields");
+  const arrow = document.getElementById("dateArrow");
+
+  fields.classList.toggle("hidden", !searchCustomDates);
+  arrow.textContent = searchCustomDates ? "⌃" : "⌄";
+}
+
+document.getElementById("dateFrom").addEventListener(
+  "change",
+  renderSearchResults
+);
+
+document.getElementById("dateTo").addEventListener(
+  "change",
+  renderSearchResults
+);
+
+/* BÚSQUEDA AUTOMÁTICA */
+
+document.getElementById("movementSearch").addEventListener(
+  "input",
+  renderSearchResults
+);
+
+/* APLICAR TODOS LOS FILTROS */
+
+function renderSearchResults() {
+
+  const query = document.getElementById("movementSearch")
+    .value.trim().toLocaleLowerCase("es-ES");
+
+  const transactions = getSelectedAccountTransactions();
+
+  let results = transactions.filter(t => {
+
+    const description = String(t.description || "");
+    const merchant = String(t.merchant || "");
+    const category = String(t.category || "");
+    const amount = Number(t.amount || 0);
+
+    const formattedAmount = euros(Math.abs(amount));
+
+    const searchableText = [
+      description,
+      merchant,
+      category,
+      String(t.amount),
+      formattedAmount,
+      euros(amount)
+    ].join(" ").toLocaleLowerCase("es-ES");
+
+    if (query && !searchableText.includes(query)) {
+      return false;
+    }
+
+    if (searchType === "income" && t.type !== "income") {
+      return false;
+    }
+
+    if (searchType === "expense" && t.type !== "expense") {
+      return false;
+    }
+
+    const transactionDate = dateOnly(t.transaction_date);
+
+    if (searchCustomDates) {
+
+      const from = document.getElementById("dateFrom").value;
+      const to = document.getElementById("dateTo").value;
+
+      if (from && (!transactionDate || transactionDate < from)) {
+        return false;
+      }
+
+      if (to && (!transactionDate || transactionDate > to)) {
+        return false;
+      }
+
+    } else {
+
+      const range = getPeriodRange(searchPeriod);
+
+      if (range) {
+
+        if (!transactionDate) return false;
+
+        if (
+          transactionDate < range.from ||
+          transactionDate > range.to
+        ) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+
+  });
+
+  results.sort((a, b) => {
+    return dateOnly(b.transaction_date).localeCompare(
+      dateOnly(a.transaction_date)
+    );
+  });
+
+  document.getElementById("searchResultCount").textContent =
+    results.length + (results.length === 1 ? " resultado" : " resultados");
+
+  const box = document.getElementById("searchResults");
+
+  if (!results.length) {
+    box.innerHTML = `
+      <div class="search-no-results">
+        No hay movimientos que coincidan con tu búsqueda.
+      </div>
+    `;
+    return;
+  }
+
+  box.innerHTML = results.map(t => {
+
+    const description = escapeHTML(
+      t.merchant || t.description || "Movimiento"
+    );
+
+    const date = t.transaction_date
+      ? new Date(t.transaction_date).toLocaleDateString("es-ES")
+      : "";
+
+    const isIncome = t.type === "income";
+    const amount = euros(Math.abs(Number(t.amount || 0)));
+
+    return `
+      <div class="movement-row">
+
+        <div class="movement-description">
+          <div class="movement-name">${description}</div>
+
+          <div class="movement-date">
+            ${date}
+            ${t.category
+              ? " · " + escapeHTML(t.category)
+              : ""}
+          </div>
+        </div>
+
+        <div class="movement-amount ${
+          isIncome ? "income-amount" : "expense-amount"
+        }">
+          ${isIncome ? "+" : "-"}${amount}
+        </div>
+
+      </div>
+    `;
+
+  }).join("");
+}
+
+/* LIMPIAR TODOS LOS FILTROS */
+
+document.getElementById("clearSearch").addEventListener(
+  "click",
+  () => {
+
+    document.getElementById("movementSearch").value = "";
+
+    document.getElementById("dateFrom").value = "";
+    document.getElementById("dateTo").value = "";
+
+    searchType = "all";
+    searchPeriod = "all";
+    searchCustomDates = false;
+
+    updateSearchFilterButtons();
+    updateCustomDateVisibility();
+    renderSearchResults();
+
+  }
+);
+
+/* ESTADO DE CONEXIÓN BANCARIA */
 
 async function loadBankStatus(user) {
 
@@ -735,7 +1593,7 @@ async function loadBankStatus(user) {
     connected ? "Volver a conectar Imagin" : "Conectar Imagin";
 }
 
-// MOSTRAR EL PANEL PRINCIPAL
+/* MOSTRAR EL PANEL PRINCIPAL */
 
 async function showDashboard(user) {
 
@@ -757,7 +1615,7 @@ async function showDashboard(user) {
   ]);
 }
 
-// INICIAR SESIÓN
+/* INICIAR SESIÓN */
 
 document.getElementById("loginForm").addEventListener(
   "submit",
@@ -790,7 +1648,7 @@ document.getElementById("loginForm").addEventListener(
   }
 );
 
-// CERRAR SESIÓN
+/* CERRAR SESIÓN */
 
 document.getElementById("logout").addEventListener(
   "click",
@@ -800,7 +1658,7 @@ document.getElementById("logout").addEventListener(
   }
 );
 
-// CONECTAR IMAGIN
+/* CONECTAR IMAGIN */
 
 document.getElementById("connectBank").addEventListener(
   "click",
@@ -857,7 +1715,7 @@ document.getElementById("connectBank").addEventListener(
   }
 );
 
-// CONTROL DE AUTENTICACIÓN
+/* CONTROL DE AUTENTICACIÓN */
 
 client.auth.onAuthStateChange((event, session) => {
 
