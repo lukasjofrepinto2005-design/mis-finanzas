@@ -6,50 +6,323 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#07152e">
 <title>Mis Finanzas</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#07152e;color:#eef4ff;font-family:Arial,sans-serif}
-header{padding:24px 7%;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #203653;gap:15px}
+
+body{
+  margin:0;
+  background:#07152e;
+  color:#eef4ff;
+  font-family:Arial,sans-serif
+}
+
+header{
+  padding:24px 7%;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  border-bottom:1px solid #203653;
+  gap:15px
+}
+
 .logo{font-size:23px;font-weight:bold}
 .logo span{color:#3994ff}
-main{max-width:1100px;margin:35px auto;padding:0 20px}
+
+main{
+  max-width:1100px;
+  margin:35px auto;
+  padding:0 20px
+}
+
 h1{font-size:29px;margin-bottom:8px}
-.sub{color:#9aacc8;margin-bottom:28px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
-.card{background:#102442;border:1px solid #203b60;border-radius:16px;padding:22px}
-.card h3{margin:0 0 15px;color:#a9bddb;font-size:14px;font-weight:normal}
-.amount{font-size:28px;font-weight:bold}
+
+.sub{
+  color:#9aacc8;
+  margin-bottom:28px
+}
+
+.card{
+  background:#102442;
+  border:1px solid #203b60;
+  border-radius:16px;
+  padding:22px
+}
+
+.card h3{
+  margin:0 0 15px;
+  color:#a9bddb;
+  font-size:14px;
+  font-weight:normal
+}
+
+.amount{
+  font-size:28px;
+  font-weight:bold
+}
+
 .blue{color:#48a0ff}
-.status{display:inline-block;background:#493719;color:#ffd47c;padding:7px 11px;border-radius:20px;font-size:12px}
-.account{display:flex;align-items:center;gap:14px}
-.bank{width:48px;height:48px;border-radius:12px;background:#1768c5;display:grid;place-items:center;font-weight:bold;font-size:20px}
-.info{color:#a9bddb;font-size:13px;line-height:1.6}
+
+.status{
+  display:inline-block;
+  background:#493719;
+  color:#ffd47c;
+  padding:7px 11px;
+  border-radius:20px;
+  font-size:12px
+}
+
+.account{
+  display:flex;
+  align-items:center;
+  gap:14px
+}
+
+.bank{
+  width:48px;
+  height:48px;
+  border-radius:12px;
+  background:#1768c5;
+  display:grid;
+  place-items:center;
+  font-weight:bold;
+  font-size:20px
+}
+
+.info{
+  color:#a9bddb;
+  font-size:13px;
+  line-height:1.6
+}
+
 .section{margin-top:24px}
-.empty{text-align:center;padding:35px 15px;color:#a9bddb}
-.empty strong{display:block;color:white;margin-bottom:10px;font-size:17px}
-footer{text-align:center;color:#7185a4;padding:35px;font-size:12px}
-button{background:#2785ed;color:white;border:0;padding:12px 18px;border-radius:9px;font-weight:bold;cursor:pointer}
-button:disabled{opacity:.5;cursor:wait}
-input{width:100%;padding:13px;background:#07152e;border:1px solid #29466b;border-radius:9px;color:white;margin:8px 0 17px;font-size:15px}
-label{font-size:13px;color:#a9bddb}
-.auth{max-width:430px;margin:65px auto;padding:28px}
+
+.empty{
+  text-align:center;
+  padding:35px 15px;
+  color:#a9bddb
+}
+
+.empty strong{
+  display:block;
+  color:white;
+  margin-bottom:10px;
+  font-size:17px
+}
+
+footer{
+  text-align:center;
+  color:#7185a4;
+  padding:35px;
+  font-size:12px
+}
+
+button{
+  background:#2785ed;
+  color:white;
+  border:0;
+  padding:12px 18px;
+  border-radius:9px;
+  font-weight:bold;
+  cursor:pointer
+}
+
+button:disabled{
+  opacity:.5;
+  cursor:wait
+}
+
+input{
+  width:100%;
+  padding:13px;
+  background:#07152e;
+  border:1px solid #29466b;
+  border-radius:9px;
+  color:white;
+  margin:8px 0 17px;
+  font-size:15px
+}
+
+label{
+  font-size:13px;
+  color:#a9bddb
+}
+
+.auth{
+  max-width:430px;
+  margin:65px auto;
+  padding:28px
+}
+
 .auth h1{font-size:25px}
+
 .hidden{display:none!important}
-#message,#bankMessage{font-size:13px;color:#ffbd83;line-height:1.5;margin-top:12px}
-.userbar{display:flex;align-items:center;gap:12px}
-table{width:100%;border-collapse:collapse;text-align:left}
-th,td{padding:12px 6px;border-bottom:1px solid #203b60}
+
+#message,#bankMessage{
+  font-size:13px;
+  color:#ffbd83;
+  line-height:1.5;
+  margin-top:12px
+}
+
+.userbar{
+  display:flex;
+  align-items:center;
+  gap:12px
+}
+
+/* SELECTOR DE CUENTAS */
+
+.account-selector{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+  margin-bottom:20px
+}
+
+.account-tab{
+  width:100%;
+  background:#102442;
+  color:#a9bddb;
+  border:1px solid #29466b;
+  padding:14px;
+  border-radius:10px;
+  font-size:15px
+}
+
+.account-tab.active{
+  background:#2785ed;
+  color:white;
+  border-color:#2785ed
+}
+
+/* SALDO */
+
+.balance-panel{
+  background:#15345b;
+  border:1px solid #294c78;
+  border-radius:16px;
+  padding:25px;
+  margin-bottom:25px
+}
+
+.balance-label{
+  color:#b9cce5;
+  font-size:12px;
+  margin-bottom:10px
+}
+
+.balance-value{
+  font-size:34px;
+  font-weight:bold;
+  margin-bottom:8px;
+  overflow-wrap:anywhere
+}
+
+.balance-account{
+  color:#b9cce5;
+  font-size:13px
+}
+
+/* MOVIMIENTOS */
+
+.movement-heading{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:12px
+}
+
+.movement-heading h3{
+  margin:0;
+  color:#eef4ff;
+  font-size:18px
+}
+
+.movement-count{
+  color:#a9bddb;
+  font-size:12px
+}
+
+.movement-list{
+  display:flex;
+  flex-direction:column
+}
+
+.movement-row{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  padding:16px 2px;
+  border-bottom:1px solid #203b60
+}
+
+.movement-description{
+  min-width:0;
+  flex:1
+}
+
+.movement-name{
+  font-size:14px;
+  font-weight:bold;
+  overflow-wrap:anywhere
+}
+
+.movement-date{
+  color:#8fa4c4;
+  font-size:12px;
+  margin-top:5px
+}
+
+.movement-amount{
+  font-size:14px;
+  font-weight:bold;
+  white-space:nowrap
+}
+
+.income-amount{color:#48a0ff}
+.expense-amount{color:#eef4ff}
+
+.more-button{
+  width:100%;
+  margin-top:20px;
+  background:transparent;
+  border:1px solid #398ce9;
+  color:#69adff
+}
+
+.more-button:hover{
+  background:#17385e
+}
+
 @media(max-width:600px){
-  header{padding:18px 5%;flex-wrap:wrap}
-  .userbar{width:100%;justify-content:space-between}
+  header{
+    padding:18px 5%;
+    flex-wrap:wrap
+  }
+
+  .userbar{
+    width:100%;
+    justify-content:space-between
+  }
+
   main{margin-top:25px}
+
+  .card{padding:18px}
+
+  .balance-value{font-size:30px}
+
+  .movement-row{padding:14px 0}
 }
 </style>
 </head>
+
 <body>
 
 <header>
   <div class="logo">Mis <span>Finanzas</span></div>
+
   <div id="userbar" class="userbar hidden">
     <span id="useremail" class="info"></span>
     <button id="logout">Cerrar sesión</button>
@@ -59,77 +332,117 @@ th,td{padding:12px 6px;border-bottom:1px solid #203b60}
 <section id="login" class="card auth">
   <h1>Bienvenido</h1>
   <p class="sub">Inicia sesión en tu espacio financiero.</p>
+
   <form id="loginForm">
     <label for="email">Correo electrónico</label>
     <input id="email" type="email" autocomplete="username" required>
+
     <label for="password">Contraseña</label>
     <input id="password" type="password" autocomplete="current-password" required>
-    <button id="loginButton" type="submit" style="width:100%">Entrar</button>
+
+    <button id="loginButton" type="submit" style="width:100%">
+      Entrar
+    </button>
   </form>
+
   <p id="message"></p>
   <p class="info">Acceso privado mediante invitación.</p>
 </section>
 
 <main id="dashboard" class="hidden">
-  <h1>Tu resumen financiero</h1>
-  <p class="sub">Controla tus ingresos y gastos desde un solo lugar.</p>
+
+  <h1>Mis Finanzas</h1>
+  <p class="sub">Consulta y controla tus cuentas bancarias.</p>
+
   <p id="welcome" class="info"></p>
 
-  <div class="grid">
-    <div class="card">
-      <h3>Saldo neto de movimientos</h3>
-      <div id="balance" class="amount">— €</div>
-      <p class="info">Consulta el saldo real de cada cuenta abajo.</p>
+  <!-- CUENTAS Y MOVIMIENTOS -->
+
+  <div class="section card">
+
+    <h3>Selecciona tu cuenta</h3>
+
+    <div id="accountSelector" class="account-selector"></div>
+
+    <div class="balance-panel">
+      <div class="balance-label">SALDO ACTUAL · IMAGIN</div>
+      <div id="accountBalance" class="balance-value">— €</div>
+      <div id="accountName" class="balance-account">
+        Selecciona una cuenta
+      </div>
     </div>
-    <div class="card">
-      <h3>Ingresos del mes</h3>
-      <div id="income" class="amount blue">— €</div>
+
+    <div class="movement-heading">
+      <h3>Movimientos recientes</h3>
+      <span class="movement-count" id="movementCount">
+        Últimos 5
+      </span>
     </div>
-    <div class="card">
-      <h3>Gastos del mes</h3>
-      <div id="expenses" class="amount">— €</div>
+
+    <div id="movementBox">
+      <div class="empty">
+        <strong>Aún no hay movimientos</strong>
+        Cuando importemos tus operaciones bancarias, aparecerán aquí.
+      </div>
     </div>
+
   </div>
+
+  <!-- ESTADO DEL BANCO -->
 
   <div class="section card">
     <h3>Mi cuenta bancaria</h3>
+
     <div class="account">
       <div class="bank">i</div>
+
       <div>
         <strong>Imagin</strong>
-        <div id="bankStatus" class="info">Cuenta bancaria pendiente de conectar</div>
+        <div id="bankStatus" class="info">
+          Cuenta bancaria pendiente de conectar
+        </div>
       </div>
     </div>
+
     <p style="margin-top:20px">
-      <span id="bankBadge" class="status">Conexión pendiente</span>
+      <span id="bankBadge" class="status">
+        Conexión pendiente
+      </span>
     </p>
+
     <button id="connectBank">Conectar Imagin</button>
+
     <p id="bankMessage"></p>
   </div>
 
-  <div class="section card">
-    <h3>Últimos movimientos por cuenta</h3>
-    <div id="movementBox" class="empty">
-      <strong>Aún no hay movimientos</strong>
-      Cuando importemos tus operaciones bancarias, aparecerán aquí.
-    </div>
-  </div>
+  <!-- GOOGLE SHEETS -->
 
   <div class="section card">
     <h3>Sincronización con Google Sheets</h3>
-    <p class="info">Utilizaremos tu hoja de cálculo actual para guardar los movimientos.</p>
+
+    <p class="info">
+      Utilizaremos tu hoja de cálculo actual para guardar los movimientos.
+    </p>
+
     <span class="status">Pendiente de configurar</span>
   </div>
+
 </main>
 
-<footer>Mis Finanzas · Gestión personal de gastos e ingresos</footer>
+<footer>
+  Mis Finanzas · Gestión personal de gastos e ingresos
+</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <script>
 const SUPABASE_URL = "https://loskjacckkmpipprqbyf.supabase.co";
 const SUPABASE_KEY = "sb_publishable_39ez5JmrBwAFtP_wT5UOdQ_WoJ4a6HO";
 
-const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const client = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
 
 const loginSection = document.getElementById("login");
 const dashboard = document.getElementById("dashboard");
@@ -138,6 +451,11 @@ const message = document.getElementById("message");
 const bankMessage = document.getElementById("bankMessage");
 
 let currentUser = null;
+
+let dashboardAccounts = [];
+let dashboardTransactions = [];
+let selectedAccountIndex = 0;
+let showAllMovements = false;
 
 function showLogin(error = "") {
   loginSection.classList.remove("hidden");
@@ -164,8 +482,12 @@ function escapeHTML(value) {
   })[char]);
 }
 
-// CARGAR LAS DOS CUENTAS Y SUS MOVIMIENTOS POR SEPARADO
+// CARGAR LA CONEXIÓN Y SUS MOVIMIENTOS
+
 async function loadTransactions(user) {
+
+  const box = document.getElementById("movementBox");
+
   const { data: connections, error: connectionError } = await client
     .from("bank_connections")
     .select("id,status,account_balances")
@@ -176,19 +498,18 @@ async function loadTransactions(user) {
 
   if (connectionError) {
     console.error(connectionError);
-    document.getElementById("movementBox").textContent =
-      "Error al consultar la conexión bancaria.";
+    box.textContent = "Error al consultar la conexión bancaria.";
     return;
   }
 
   if (!connections || !connections.length) {
-    document.getElementById("movementBox").textContent =
-      "No se encontró una conexión bancaria.";
+    box.textContent = "No se encontró una conexión bancaria.";
     return;
   }
 
   const connection = connections[0];
-  const accounts = connection.account_balances || [];
+
+  dashboardAccounts = connection.account_balances || [];
 
   const { data: transactions, error } = await client
     .from("transactions")
@@ -200,103 +521,193 @@ async function loadTransactions(user) {
 
   if (error) {
     console.error(error);
-    document.getElementById("movementBox").textContent =
-      "Error al cargar los movimientos.";
+    box.textContent = "Error al cargar los movimientos.";
     return;
   }
 
-  const now = new Date();
+  dashboardTransactions = transactions || [];
+
+  if (!dashboardAccounts.length) {
+    box.innerHTML = `
+      <div class="empty">
+        <strong>No se han encontrado las cuentas.</strong>
+        No hay saldos bancarios disponibles.
+      </div>
+    `;
+    return;
+  }
+
+  selectedAccountIndex = 0;
+  showAllMovements = false;
+
+  renderAccountDashboard();
+}
+
+// MOSTRAR EL SELECTOR Y LA CUENTA SELECCIONADA
+
+function renderAccountDashboard() {
+
+  const selector = document.getElementById("accountSelector");
+
+  selector.innerHTML = dashboardAccounts.map((account, index) => `
+    <button
+      type="button"
+      class="account-tab ${index === selectedAccountIndex ? "active" : ""}"
+      data-account-index="${index}"
+    >
+      Cuenta ${index + 1}
+    </button>
+  `).join("");
+
+  renderSelectedAccount();
+}
+
+// MOSTRAR SOLO EL SALDO Y LOS MOVIMIENTOS DE UNA CUENTA
+
+function renderSelectedAccount() {
+
+  const account = dashboardAccounts[selectedAccountIndex];
+
+  if (!account) return;
+
+  const uid = account.account_uid;
+
+  const accountTransactions = dashboardTransactions.filter(t =>
+    String(t.external_id || "").startsWith(uid + ":")
+  );
+
+  const balance = (account.balances || []).find(b =>
+    b.balance_type === "CLBD"
+  );
+
+  const balanceAmount = balance
+    ? euros(Number(balance.balance_amount.amount))
+    : "No disponible";
+
+  document.getElementById("accountBalance").textContent =
+    balanceAmount;
+
+  document.getElementById("accountName").textContent =
+    "Cuenta " + (selectedAccountIndex + 1) + " · Imagin";
+
+  const visibleTransactions = showAllMovements
+    ? accountTransactions
+    : accountTransactions.slice(0, 5);
+
+  document.getElementById("movementCount").textContent =
+    showAllMovements
+      ? accountTransactions.length + " movimientos"
+      : "Últimos 5";
+
   const box = document.getElementById("movementBox");
 
-  document.getElementById("balance").textContent = "Por cuenta";
-  document.getElementById("income").textContent = "Por cuenta";
-  document.getElementById("expenses").textContent = "Por cuenta";
-
-  if (!accounts.length) {
-    box.className = "empty";
-    box.textContent = "No se han encontrado los saldos de las cuentas.";
+  if (!accountTransactions.length) {
+    box.innerHTML = `
+      <div class="empty">
+        <strong>No hay movimientos</strong>
+        Esta cuenta todavía no tiene movimientos importados.
+      </div>
+    `;
     return;
   }
 
-  box.className = "";
-  box.style.overflowX = "auto";
+  const rows = visibleTransactions.map(t => {
 
-  box.innerHTML = accounts.map((account, index) => {
-    const uid = account.account_uid;
-
-    const accountTransactions = (transactions || []).filter(t =>
-      String(t.external_id || "").startsWith(uid + ":")
+    const description = escapeHTML(
+      t.merchant || t.description || "Movimiento"
     );
 
-    const balance = (account.balances || []).find(b =>
-      b.balance_type === "CLBD"
-    );
+    const date = t.transaction_date
+      ? new Date(t.transaction_date).toLocaleDateString("es-ES")
+      : "";
 
-    const balanceAmount = balance
-      ? euros(Number(balance.balance_amount.amount))
-      : "No disponible";
+    const isIncome = t.type === "income";
 
-    const monthly = accountTransactions.filter(t => {
-      const date = new Date(t.transaction_date);
-      return date.getMonth() === now.getMonth() &&
-             date.getFullYear() === now.getFullYear();
-    });
-
-    const income = monthly
-      .filter(t => t.type === "income")
-      .reduce((sum, t) => sum + Number(t.amount), 0);
-
-    const expenses = monthly
-      .filter(t => t.type === "expense")
-      .reduce((sum, t) => sum + Number(t.amount), 0);
-
-    const rows = accountTransactions.slice(0, 20).map(t => `
-      <tr>
-        <td>${new Date(t.transaction_date).toLocaleDateString("es-ES")}</td>
-        <td>${escapeHTML(t.merchant || t.description || "Movimiento")}</td>
-        <td>${escapeHTML(t.category || "Sin categoría")}</td>
-        <td style="text-align:right;white-space:nowrap;color:${t.type === "income" ? "#48a0ff" : "#eef4ff"}">
-          ${t.type === "income" ? "+" : "-"}${euros(Math.abs(Number(t.amount)))}
-        </td>
-      </tr>
-    `).join("");
+    const amount = euros(Math.abs(Number(t.amount)));
 
     return `
-      <div class="section card" style="margin-bottom:20px">
-        <h3>Cuenta ${index + 1} · Imagin</h3>
+      <div class="movement-row">
 
-        <p class="info">Saldo bancario</p>
-        <div class="amount">${balanceAmount}</div>
+        <div class="movement-description">
+          <div class="movement-name">${description}</div>
+          <div class="movement-date">
+            ${date}
+            ${t.category
+              ? " · " + escapeHTML(t.category)
+              : ""}
+          </div>
+        </div>
 
-        <p class="info">
-          Ingresos del mes: <strong>${euros(income)}</strong><br>
-          Gastos del mes: <strong>${euros(expenses)}</strong>
-        </p>
+        <div class="movement-amount ${
+          isIncome ? "income-amount" : "expense-amount"
+        }">
+          ${isIncome ? "+" : "-"}${amount}
+        </div>
 
-        <h3>Movimientos de esta cuenta</h3>
-
-        ${rows ? `
-          <table>
-            <thead>
-              <tr>
-                <th>Fecha</th>
-                <th>Concepto</th>
-                <th>Categoría</th>
-                <th style="text-align:right">Importe</th>
-              </tr>
-            </thead>
-            <tbody>${rows}</tbody>
-          </table>
-          <p class="info">Mostrando hasta 20 movimientos.</p>
-        ` : `
-          <p class="info">No hay movimientos para esta cuenta.</p>
-        `}
       </div>
     `;
   }).join("");
+
+  box.innerHTML = `
+    <div class="movement-list">
+      ${rows}
+    </div>
+
+    ${
+      accountTransactions.length > 5
+        ? `
+          <button
+            type="button"
+            id="toggleMovements"
+            class="more-button"
+          >
+            ${
+              showAllMovements
+                ? "Mostrar solo los últimos 5"
+                : "Ver todos los movimientos"
+            }
+          </button>
+        `
+        : ""
+    }
+  `;
 }
 
+// CAMBIAR DE CUENTA
+
+document.getElementById("accountSelector").addEventListener(
+  "click",
+  event => {
+
+    const button = event.target.closest("[data-account-index]");
+
+    if (!button) return;
+
+    selectedAccountIndex = Number(button.dataset.accountIndex);
+    showAllMovements = false;
+
+    renderAccountDashboard();
+  }
+);
+
+// VER MÁS O MENOS MOVIMIENTOS
+
+document.getElementById("movementBox").addEventListener(
+  "click",
+  event => {
+
+    if (event.target.id !== "toggleMovements") return;
+
+    showAllMovements = !showAllMovements;
+
+    renderSelectedAccount();
+  }
+);
+
+// ESTADO DE CONEXIÓN BANCARIA
+
 async function loadBankStatus(user) {
+
   const { data, error } = await client
     .from("bank_connections")
     .select("id,status,bank_name")
@@ -313,7 +724,9 @@ async function loadBankStatus(user) {
     data[0].status === "connected";
 
   document.getElementById("bankStatus").textContent =
-    connected ? "Cuenta bancaria conectada" : "Cuenta bancaria pendiente de conectar";
+    connected
+      ? "Cuenta bancaria conectada"
+      : "Cuenta bancaria pendiente de conectar";
 
   document.getElementById("bankBadge").textContent =
     connected ? "Conectada" : "Conexión pendiente";
@@ -322,13 +735,19 @@ async function loadBankStatus(user) {
     connected ? "Volver a conectar Imagin" : "Conectar Imagin";
 }
 
+// MOSTRAR EL PANEL PRINCIPAL
+
 async function showDashboard(user) {
+
   currentUser = user;
+
   loginSection.classList.add("hidden");
   dashboard.classList.remove("hidden");
   userbar.classList.remove("hidden");
 
-  document.getElementById("useremail").textContent = user.email || "";
+  document.getElementById("useremail").textContent =
+    user.email || "";
+
   document.getElementById("welcome").textContent =
     "Cuenta de administrador · " + (user.email || "");
 
@@ -338,86 +757,126 @@ async function showDashboard(user) {
   ]);
 }
 
-document.getElementById("loginForm").addEventListener("submit", async event => {
-  event.preventDefault();
+// INICIAR SESIÓN
 
-  const button = document.getElementById("loginButton");
-  button.disabled = true;
-  button.textContent = "Entrando...";
-  message.textContent = "";
+document.getElementById("loginForm").addEventListener(
+  "submit",
+  async event => {
 
-  const { data, error } = await client.auth.signInWithPassword({
-    email: document.getElementById("email").value.trim(),
-    password: document.getElementById("password").value
-  });
+    event.preventDefault();
 
-  button.disabled = false;
-  button.textContent = "Entrar";
+    const button = document.getElementById("loginButton");
 
-  if (error) {
-    showLogin("No se pudo iniciar sesión. Comprueba el correo y la contraseña.");
-    return;
-  }
+    button.disabled = true;
+    button.textContent = "Entrando...";
+    message.textContent = "";
 
-  await showDashboard(data.user);
-});
+    const { data, error } = await client.auth.signInWithPassword({
+      email: document.getElementById("email").value.trim(),
+      password: document.getElementById("password").value
+    });
 
-document.getElementById("logout").addEventListener("click", async () => {
-  await client.auth.signOut();
-  showLogin();
-});
-
-document.getElementById("connectBank").addEventListener("click", async () => {
-  const button = document.getElementById("connectBank");
-  button.disabled = true;
-  button.textContent = "Preparando conexión...";
-  bankMessage.textContent = "";
-
-  try {
-    const { data: sessionData, error: sessionError } =
-      await client.auth.getSession();
-
-    const accessToken = sessionData.session?.access_token;
-
-    if (sessionError || !accessToken) {
-      throw new Error("Sesión caducada. Vuelve a iniciar sesión.");
-    }
-
-    const { data, error } = await client.functions.invoke(
-      "enablebanking",
-      {
-        body: {},
-        headers: {
-          Authorization: `Bearer ${accessToken}`
-        }
-      }
-    );
-
-    if (error) throw error;
-
-    if (!data?.url) {
-      throw new Error(data?.error || "No se recibió el enlace bancario.");
-    }
-
-    window.location.href = data.url;
-  } catch (error) {
-    console.error(error);
-    bankMessage.textContent = error.message;
     button.disabled = false;
-    button.textContent = "Conectar Imagin";
+    button.textContent = "Entrar";
+
+    if (error) {
+      showLogin(
+        "No se pudo iniciar sesión. Comprueba el correo y la contraseña."
+      );
+      return;
+    }
+
+    await showDashboard(data.user);
   }
-});
+);
+
+// CERRAR SESIÓN
+
+document.getElementById("logout").addEventListener(
+  "click",
+  async () => {
+    await client.auth.signOut();
+    showLogin();
+  }
+);
+
+// CONECTAR IMAGIN
+
+document.getElementById("connectBank").addEventListener(
+  "click",
+  async () => {
+
+    const button = document.getElementById("connectBank");
+
+    button.disabled = true;
+    button.textContent = "Preparando conexión...";
+    bankMessage.textContent = "";
+
+    try {
+
+      const { data: sessionData, error: sessionError } =
+        await client.auth.getSession();
+
+      const accessToken = sessionData.session?.access_token;
+
+      if (sessionError || !accessToken) {
+        throw new Error(
+          "Sesión caducada. Vuelve a iniciar sesión."
+        );
+      }
+
+      const { data, error } = await client.functions.invoke(
+        "enablebanking",
+        {
+          body: {},
+          headers: {
+            Authorization: `Bearer ${accessToken}`
+          }
+        }
+      );
+
+      if (error) throw error;
+
+      if (!data?.url) {
+        throw new Error(
+          data?.error || "No se recibió el enlace bancario."
+        );
+      }
+
+      window.location.href = data.url;
+
+    } catch (error) {
+
+      console.error(error);
+
+      bankMessage.textContent = error.message;
+
+      button.disabled = false;
+      button.textContent = "Conectar Imagin";
+    }
+  }
+);
+
+// CONTROL DE AUTENTICACIÓN
 
 client.auth.onAuthStateChange((event, session) => {
+
   if (event === "SIGNED_OUT") {
     showLogin();
   }
+
 });
 
 client.auth.getSession().then(({ data }) => {
-  if (data.session?.user) showDashboard(data.session.user);
-  else showLogin();
+
+  if (data.session?.user) {
+    showDashboard(data.session.user);
+  } else {
+    showLogin();
+  }
+
 });
 </script>
+
 </body>
 </html>
