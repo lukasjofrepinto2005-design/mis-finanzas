@@ -369,10 +369,13 @@ label{
 .search-back{
   background:transparent;
   color:#ffffff;
-  padding:5px 2px;
-  font-size:25px;
-  line-height:1
+  padding:8px 2px;
+  font-size:15px;
+  line-height:1.2;
+  white-space:nowrap
 }
+
+.search-back:hover{color:#60a5fa}
 
 .search-account-selector{
   display:grid;
@@ -739,7 +742,7 @@ label{
         id="closeSearch"
         class="search-back"
         aria-label="Volver a la pantalla principal"
-      >←</button>
+      >← Volver</button>
 
       <h2>Buscar</h2>
 
@@ -902,6 +905,7 @@ let showAllMovements = false;
 let searchType = "all";
 let searchPeriod = "month";
 let searchCustomDates = false;
+let searchBackPending = false;
 
 function showLogin(error = "") {
   loginSection.classList.remove("hidden");
@@ -1239,9 +1243,14 @@ document.getElementById("movementBox").addEventListener(
 
 /* ABRIR Y CERRAR BUSCADOR */
 
-function openSearchScreen() {
+function openSearchScreen(addHistory = true) {
 
-  if (!dashboardAccounts.length) return;
+  if (!currentUser || !dashboardAccounts.length || searchBackPending) return;
+  if (!document.getElementById("searchScreen").classList.contains("hidden")) return;
+
+  if (addHistory && !history.state?.misFinanzasSearch) {
+    history.pushState({ ...history.state, misFinanzasSearch: true }, "");
+  }
 
   document.getElementById("searchScreen").classList.remove("hidden");
   document.body.classList.add("search-open");
@@ -1264,14 +1273,41 @@ function openSearchScreen() {
   document.getElementById("movementSearch").focus();
 }
 
-function closeSearchScreen() {
+function hideSearchScreen() {
   document.getElementById("searchScreen").classList.add("hidden");
   document.body.classList.remove("search-open");
 }
 
+function closeSearchScreen() {
+  const wasOpen = !document.getElementById("searchScreen").classList.contains("hidden");
+  hideSearchScreen();
+
+  if (wasOpen && history.state?.misFinanzasSearch && !searchBackPending) {
+    searchBackPending = true;
+    history.back();
+  } else if (!wasOpen && !searchBackPending && history.state?.misFinanzasSearch) {
+    const { misFinanzasSearch, ...state } = history.state;
+    history.replaceState(state, "");
+  }
+}
+
+// El botón Atrás del navegador o del móvil cierra Buscar.
+window.addEventListener("popstate", () => {
+  searchBackPending = false;
+  if (history.state?.misFinanzasSearch && currentUser && dashboardAccounts.length) {
+    openSearchScreen(false);
+  } else {
+    hideSearchScreen();
+    if (history.state?.misFinanzasSearch && !currentUser) {
+      const { misFinanzasSearch, ...state } = history.state;
+      history.replaceState(state, "");
+    }
+  }
+});
+
 document.getElementById("openSearch").addEventListener(
   "click",
-  openSearchScreen
+  () => openSearchScreen()
 );
 
 document.getElementById("closeSearch").addEventListener(
@@ -1639,6 +1675,11 @@ async function showDashboard(user) {
     loadTransactions(user),
     loadBankStatus(user)
   ]);
+
+  if (currentUser?.id === user.id && history.state?.misFinanzasSearch) {
+    if (dashboardAccounts.length) openSearchScreen(false);
+    else closeSearchScreen();
+  }
 }
 
 /* INICIAR SESIÓN */
