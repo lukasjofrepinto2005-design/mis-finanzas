@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#07152e">
+<meta name="theme-color" content="#0b1220">
 <title>Mis Finanzas</title>
 
 <style>
@@ -12,7 +12,7 @@
 
 body{
   margin:0;
-  background:#07152e;
+  background:#0b1220;
   color:#eef4ff;
   font-family:Arial,sans-serif
 }
@@ -20,35 +20,37 @@ body{
 body.search-open{overflow:hidden}
 
 header{
-  padding:24px 7%;
+  padding:22px 7%;
   display:flex;
   justify-content:space-between;
   align-items:center;
-  border-bottom:1px solid #203653;
-  gap:15px
+  border-bottom:1px solid #263244;
+  gap:15px;
+  background:#0b1220
 }
 
 .logo{font-size:23px;font-weight:bold}
-.logo span{color:#3994ff}
+.logo span{color:#60a5fa}
 
 main{
-  max-width:1100px;
-  margin:35px auto;
+  max-width:760px;
+  margin:30px auto;
   padding:0 20px
 }
 
-h1{font-size:29px;margin-bottom:8px}
+h1{font-size:25px;margin-bottom:8px}
 
 .sub{
-  color:#9aacc8;
-  margin-bottom:28px
+  color:#94a3b8;
+  margin-bottom:25px;
+  font-size:14px
 }
 
 .card{
-  background:#102442;
-  border:1px solid #203b60;
-  border-radius:16px;
-  padding:22px
+  background:transparent;
+  border:0;
+  border-radius:0;
+  padding:18px 0
 }
 
 .card h3{
@@ -58,17 +60,13 @@ h1{font-size:29px;margin-bottom:8px}
   font-weight:normal
 }
 
-.amount{
-  font-size:28px;
-  font-weight:bold
-}
-
-.blue{color:#48a0ff}
+.amount{font-size:28px;font-weight:bold}
+.blue{color:#60a5fa}
 
 .status{
   display:inline-block;
-  background:#493719;
-  color:#ffd47c;
+  background:#172033;
+  color:#94a3b8;
   padding:7px 11px;
   border-radius:20px;
   font-size:12px
@@ -84,7 +82,7 @@ h1{font-size:29px;margin-bottom:8px}
   width:48px;
   height:48px;
   border-radius:12px;
-  background:#1768c5;
+  background:#1d4ed8;
   display:grid;
   place-items:center;
   font-weight:bold;
@@ -92,35 +90,35 @@ h1{font-size:29px;margin-bottom:8px}
 }
 
 .info{
-  color:#a9bddb;
+  color:#94a3b8;
   font-size:13px;
   line-height:1.6
 }
 
-.section{margin-top:24px}
+.section{margin-top:22px}
 
 .empty{
   text-align:center;
-  padding:35px 15px;
-  color:#a9bddb
+  padding:30px 15px;
+  color:#94a3b8
 }
 
 .empty strong{
   display:block;
   color:white;
   margin-bottom:10px;
-  font-size:17px
+  font-size:16px
 }
 
 footer{
   text-align:center;
-  color:#7185a4;
-  padding:35px;
+  color:#64748b;
+  padding:30px;
   font-size:12px
 }
 
 button{
-  background:#2785ed;
+  background:#1d4ed8;
   color:white;
   border:0;
   padding:12px 18px;
@@ -137,8 +135,8 @@ button:disabled{
 input{
   width:100%;
   padding:13px;
-  background:#07152e;
-  border:1px solid #29466b;
+  background:#111c2e;
+  border:1px solid #263244;
   border-radius:9px;
   color:white;
   margin:8px 0 17px;
@@ -178,14 +176,14 @@ label{
 .account-selector-row{
   display:flex;
   align-items:stretch;
-  gap:10px;
+  gap:9px;
   margin-bottom:20px
 }
 
 .account-selector{
   display:grid;
   grid-template-columns:1fr 1fr;
-  gap:12px;
+  gap:9px;
   flex:1;
   min-width:0;
   margin:0
@@ -193,58 +191,56 @@ label{
 
 .account-tab{
   width:100%;
-  background:#102442;
-  color:#a9bddb;
-  border:1px solid #29466b;
-  padding:14px;
-  border-radius:10px;
-  font-size:15px
+  background:#111c2e;
+  color:#cbd5e1;
+  border:1px solid #263244;
+  padding:13px 10px;
+  border-radius:9px;
+  font-size:14px
 }
 
 .account-tab.active{
-  background:#2785ed;
+  background:#1d4ed8;
   color:white;
-  border-color:#2785ed
+  border-color:#1d4ed8
 }
 
 .search-open-button{
-  background:#172e4d;
-  border:1px solid #29466b;
+  background:#111c2e;
+  border:1px solid #263244;
   color:#dceaff;
-  padding:12px 17px;
+  padding:12px 16px;
   white-space:nowrap;
-  border-radius:10px
+  border-radius:9px
 }
 
-.search-open-button:hover{
-  background:#203d62
-}
+.search-open-button:hover{background:#172b49}
 
-/* SALDO */
+/* SALDO PRINCIPAL */
 
 .balance-panel{
-  background:#15345b;
-  border:1px solid #294c78;
-  border-radius:16px;
-  padding:25px;
-  margin-bottom:25px
+  background:transparent;
+  border:0;
+  border-radius:0;
+  padding:20px 0 25px;
+  margin-bottom:15px
 }
 
 .balance-label{
-  color:#b9cce5;
+  color:#94a3b8;
   font-size:12px;
   margin-bottom:10px
 }
 
 .balance-value{
-  font-size:34px;
+  font-size:35px;
   font-weight:bold;
   margin-bottom:8px;
   overflow-wrap:anywhere
 }
 
 .balance-account{
-  color:#b9cce5;
+  color:#94a3b8;
   font-size:13px
 }
 
@@ -254,17 +250,17 @@ label{
   display:flex;
   justify-content:space-between;
   align-items:center;
-  margin-bottom:12px
+  margin-bottom:10px
 }
 
 .movement-heading h3{
   margin:0;
   color:#eef4ff;
-  font-size:18px
+  font-size:17px
 }
 
 .movement-count{
-  color:#a9bddb;
+  color:#94a3b8;
   font-size:12px
 }
 
@@ -278,8 +274,8 @@ label{
   justify-content:space-between;
   align-items:center;
   gap:12px;
-  padding:16px 2px;
-  border-bottom:1px solid #203b60
+  padding:15px 2px;
+  border-bottom:1px solid #263244
 }
 
 .movement-description{
@@ -289,12 +285,12 @@ label{
 
 .movement-name{
   font-size:14px;
-  font-weight:bold;
+  font-weight:500;
   overflow-wrap:anywhere
 }
 
 .movement-date{
-  color:#8fa4c4;
+  color:#64748b;
   font-size:12px;
   margin-top:5px
 }
@@ -305,20 +301,20 @@ label{
   white-space:nowrap
 }
 
-.income-amount{color:#48a0ff}
+.income-amount{color:#60a5fa}
 .expense-amount{color:#eef4ff}
 
 .more-button{
   width:100%;
-  margin-top:20px;
+  margin-top:18px;
   background:transparent;
-  border:1px solid #398ce9;
-  color:#69adff
+  border:1px solid #263244;
+  color:#60a5fa
 }
 
-.more-button:hover{background:#17385e}
+.more-button:hover{background:#111c2e}
 
-/* PANTALLA COMPLETA DE BUSCAR */
+/* BUSCADOR A PANTALLA COMPLETA */
 
 .search-screen{
   position:fixed;
@@ -327,7 +323,7 @@ label{
   background:#0b1220;
   color:#eef4ff;
   overflow-y:auto;
-  padding:24px 20px 45px;
+  padding:22px 20px 40px
 }
 
 .search-container{
@@ -338,32 +334,34 @@ label{
 
 .search-top{
   display:flex;
-  justify-content:space-between;
+  justify-content:flex-start;
   align-items:center;
-  margin-bottom:25px
+  gap:14px;
+  margin-bottom:23px
 }
 
 .search-top h2{
   margin:0;
-  font-size:24px;
+  font-size:23px;
   font-weight:600
 }
 
-.search-close{
+.search-back{
   background:transparent;
-  color:#94a3b8;
+  color:#ffffff;
+  padding:5px 2px;
   font-size:25px;
-  padding:5px 10px
+  line-height:1
 }
 
 .search-account-selector{
   display:grid;
   grid-template-columns:1fr 1fr;
-  gap:10px
+  gap:9px
 }
 
 .search-account-selector .account-tab{
-  background:#172033;
+  background:#111c2e;
   border-color:transparent;
   color:#cbd5e1
 }
@@ -374,7 +372,7 @@ label{
 }
 
 .search-balance{
-  padding:26px 0 22px
+  padding:24px 0 20px
 }
 
 .search-balance-label{
@@ -392,17 +390,17 @@ label{
 .search-divider{
   border:0;
   border-top:1px solid #263244;
-  margin:0 0 20px
+  margin:0 0 18px
 }
 
 .search-input-wrap{
   display:flex;
   align-items:center;
   gap:10px;
-  background:#172033;
-  border-radius:10px;
-  padding:0 13px;
-  margin-bottom:18px
+  background:#111c2e;
+  border-radius:9px;
+  padding:0 12px;
+  margin-bottom:17px
 }
 
 .search-input-wrap span{
@@ -416,18 +414,16 @@ label{
   outline:none;
   box-shadow:none;
   margin:0;
-  padding:15px 0;
-  font-size:15px
+  padding:14px 0;
+  font-size:14px
 }
 
-.search-input-wrap input::placeholder{
-  color:#94a3b8
-}
+.search-input-wrap input::placeholder{color:#64748b}
 
 .search-filter-label{
-  font-size:14px;
-  font-weight:bold;
-  margin:20px 0 12px
+  font-size:13px;
+  font-weight:600;
+  margin:19px 0 10px
 }
 
 .search-type-row{
@@ -437,60 +433,53 @@ label{
 }
 
 .search-chip{
-  background:#172033;
+  background:#111c2e;
   color:#cbd5e1;
-  padding:11px 8px;
-  border-radius:30px;
-  font-size:13px;
+  padding:10px 6px;
+  border-radius:8px;
+  font-size:12px;
   font-weight:normal;
-  border:1px solid transparent
+  border:1px solid transparent;
+  white-space:nowrap
 }
 
 .search-chip.active{
-  background:#1d4ed8;
-  color:white
+  background:#1b2b43;
+  color:#93c5fd;
+  border-color:#263e5c
 }
+
+/* LOS SEIS PERIODOS EN UNA SOLA FILA */
 
 .search-period-row{
   display:grid;
-  grid-template-columns:repeat(5,1fr);
-  gap:7px
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:5px
 }
 
 .search-period-row .search-chip{
-  border-radius:8px;
-  font-size:12px;
-  padding:11px 4px
+  padding:10px 2px;
+  font-size:11px;
+  border-radius:7px
 }
 
-.custom-date-toggle{
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  width:100%;
-  background:#172033;
-  color:#e2e8f0;
-  font-size:13px;
-  font-weight:normal;
-  text-align:left;
-  margin-top:12px;
-  padding:14px;
-  border-radius:8px
-}
+/* FECHAS PERSONALIZADAS */
 
 .custom-date-fields{
   display:grid;
   grid-template-columns:1fr 1fr;
-  gap:12px;
-  margin-top:12px
+  gap:10px;
+  margin-top:10px
 }
 
 .custom-date-fields input{
-  margin:7px 0 0;
-  background:#172033;
-  border-color:#263244;
+  margin:6px 0 0;
+  padding:11px 8px;
+  background:#111c2e;
+  border:1px solid #263244;
   color:white;
-  color-scheme:dark
+  color-scheme:dark;
+  font-size:13px
 }
 
 .search-results-heading{
@@ -502,7 +491,7 @@ label{
 
 .search-results-heading h3{
   margin:0;
-  font-size:17px
+  font-size:16px
 }
 
 .search-result-count{
@@ -512,7 +501,7 @@ label{
 
 .search-results .movement-row{
   border-bottom:1px solid #263244;
-  padding:17px 2px
+  padding:16px 2px
 }
 
 .search-results .movement-name{
@@ -520,13 +509,11 @@ label{
   font-size:14px
 }
 
-.search-results .movement-amount{
-  font-size:14px
-}
+.search-results .movement-amount{font-size:14px}
 
 .search-no-results{
   text-align:center;
-  padding:35px 10px;
+  padding:30px 10px;
   color:#94a3b8;
   font-size:14px
 }
@@ -536,7 +523,7 @@ label{
   justify-content:space-between;
   align-items:center;
   gap:15px;
-  padding-top:22px
+  padding-top:20px
 }
 
 .search-text-button{
@@ -556,7 +543,7 @@ label{
 @media(max-width:600px){
 
   header{
-    padding:18px 5%;
+    padding:17px 5%;
     flex-wrap:wrap
   }
 
@@ -565,38 +552,36 @@ label{
     justify-content:space-between
   }
 
-  main{margin-top:25px}
+  main{margin-top:22px}
 
-  .card{padding:18px}
+  .card{padding:15px 0}
 
-  .balance-value{font-size:30px}
+  .balance-value{font-size:31px}
 
   .movement-row{padding:14px 0}
 
-  .account-selector-row{gap:7px}
+  .account-selector-row{gap:6px}
 
-  .account-selector{gap:7px}
+  .account-selector{gap:6px}
 
-  .account-tab{padding:12px 7px;font-size:13px}
+  .account-tab{padding:11px 5px;font-size:13px}
 
   .search-open-button{
-    padding:10px 12px;
+    padding:10px 11px;
     font-size:13px
   }
 
-  .search-screen{
-    padding:19px 17px 35px
-  }
+  .search-screen{padding:18px 16px 32px}
 
-  .search-top h2{font-size:22px}
+  .search-top h2{font-size:21px}
 
   .search-balance-value{font-size:31px}
 
-  .search-period-row{gap:5px}
+  .search-period-row{gap:4px}
 
   .search-period-row .search-chip{
-    font-size:11px;
-    padding:10px 2px
+    font-size:10px;
+    padding:10px 1px
   }
 }
 </style>
@@ -642,8 +627,6 @@ label{
 
   <div class="section card">
 
-    <h3>Selecciona tu cuenta</h3>
-
     <div class="account-selector-row">
       <div id="accountSelector" class="account-selector"></div>
 
@@ -657,7 +640,7 @@ label{
     </div>
 
     <div class="balance-panel">
-      <div class="balance-label">SALDO ACTUAL · IMAGIN</div>
+      <div class="balance-label">SALDO TOTAL · CUENTA</div>
       <div id="accountBalance" class="balance-value">— €</div>
       <div id="accountName" class="balance-account">
         Selecciona una cuenta
@@ -724,14 +707,16 @@ label{
   <div class="search-container">
 
     <div class="search-top">
-      <h2>Buscar</h2>
 
       <button
         type="button"
         id="closeSearch"
-        class="search-close"
-        aria-label="Cerrar búsqueda"
-      >×</button>
+        class="search-back"
+        aria-label="Volver a la pantalla principal"
+      >←</button>
+
+      <h2>Buscar</h2>
+
     </div>
 
     <div id="searchAccountSelector" class="search-account-selector"></div>
@@ -777,37 +762,35 @@ label{
     <div class="search-filter-label">Periodo</div>
 
     <div class="search-period-row">
+
       <button type="button" class="search-chip" data-period="all">
         Todo
       </button>
 
       <button type="button" class="search-chip active" data-period="month">
-        Este mes
+        Mes
       </button>
 
       <button type="button" class="search-chip" data-period="3months">
-        3 meses
+        3M
       </button>
 
       <button type="button" class="search-chip" data-period="6months">
-        6 meses
+        6M
       </button>
 
       <button type="button" class="search-chip" data-period="year">
         Año
       </button>
+
+      <button type="button" class="search-chip" id="customDateToggle">
+        Fechas
+      </button>
+
     </div>
 
-    <button
-      type="button"
-      id="customDateToggle"
-      class="custom-date-toggle"
-    >
-      <span>Elegir fechas</span>
-      <span id="dateArrow">⌄</span>
-    </button>
-
     <div id="customDateFields" class="custom-date-fields hidden">
+
       <div>
         <label for="dateFrom">Desde</label>
         <input type="date" id="dateFrom">
@@ -817,6 +800,7 @@ label{
         <label for="dateTo">Hasta</label>
         <input type="date" id="dateTo">
       </div>
+
     </div>
 
     <div class="search-results-heading">
@@ -829,6 +813,7 @@ label{
     <div id="searchResults" class="search-results"></div>
 
     <div class="search-bottom">
+
       <button
         type="button"
         id="clearSearch"
@@ -844,6 +829,7 @@ label{
       >
         Cerrar búsqueda
       </button>
+
     </div>
 
   </div>
@@ -913,7 +899,6 @@ function escapeHTML(value) {
 
 function dateOnly(value) {
   if (!value) return "";
-
   return String(value).slice(0, 10);
 }
 
@@ -923,6 +908,16 @@ function localDateString(date) {
   const day = String(date.getDate()).padStart(2, "0");
 
   return `${year}-${month}-${day}`;
+}
+
+function formatDate(value) {
+  const date = dateOnly(value);
+  if (!date) return "";
+
+  const parts = date.split("-");
+  if (parts.length !== 3) return date;
+
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
 function getPeriodRange(period) {
@@ -979,7 +974,7 @@ function getSelectedAccountTransactions() {
   );
 }
 
-/* CARGAR LA CONEXIÓN Y SUS MOVIMIENTOS */
+/* CARGAR CONEXIÓN Y MOVIMIENTOS */
 
 async function loadTransactions(user) {
 
@@ -1086,6 +1081,9 @@ function renderSelectedAccount() {
   document.getElementById("accountBalance").textContent =
     balanceAmount;
 
+  document.querySelector(".balance-label").textContent =
+    "SALDO TOTAL · CUENTA " + (selectedAccountIndex + 1);
+
   document.getElementById("accountName").textContent =
     "Cuenta " + (selectedAccountIndex + 1) + " · Imagin";
 
@@ -1116,23 +1114,18 @@ function renderSelectedAccount() {
       t.merchant || t.description || "Movimiento"
     );
 
-    const date = t.transaction_date
-      ? new Date(t.transaction_date).toLocaleDateString("es-ES")
-      : "";
+    const date = formatDate(t.transaction_date);
 
     const isIncome = t.type === "income";
     const amount = euros(Math.abs(Number(t.amount)));
 
     return `
       <div class="movement-row">
-
         <div class="movement-description">
           <div class="movement-name">${description}</div>
           <div class="movement-date">
             ${date}
-            ${t.category
-              ? " · " + escapeHTML(t.category)
-              : ""}
+            ${t.category ? " · " + escapeHTML(t.category) : ""}
           </div>
         </div>
 
@@ -1141,16 +1134,12 @@ function renderSelectedAccount() {
         }">
           ${isIncome ? "+" : "-"}${amount}
         </div>
-
       </div>
     `;
   }).join("");
 
   box.innerHTML = `
-    <div class="movement-list">
-      ${rows}
-    </div>
-
+    <div class="movement-list">${rows}</div>
     ${
       accountTransactions.length > 5
         ? `
@@ -1171,14 +1160,13 @@ function renderSelectedAccount() {
   `;
 }
 
-/* CAMBIAR CUENTA EN LA PANTALLA PRINCIPAL */
+/* CAMBIAR CUENTA PRINCIPAL */
 
 document.getElementById("accountSelector").addEventListener(
   "click",
   event => {
 
     const button = event.target.closest("[data-account-index]");
-
     if (!button) return;
 
     selectedAccountIndex = Number(button.dataset.accountIndex);
@@ -1197,7 +1185,6 @@ document.getElementById("movementBox").addEventListener(
     if (event.target.id !== "toggleMovements") return;
 
     showAllMovements = !showAllMovements;
-
     renderSelectedAccount();
   }
 );
@@ -1249,14 +1236,12 @@ document.getElementById("closeSearchBottom").addEventListener(
   closeSearchScreen
 );
 
-/* ESC PARA CERRAR */
+/* ESC PARA VOLVER */
 
 document.addEventListener("keydown", event => {
-
   if (event.key === "Escape") {
     closeSearchScreen();
   }
-
 });
 
 /* SELECTOR DE CUENTA DENTRO DE BUSCAR */
@@ -1281,7 +1266,6 @@ document.getElementById("searchAccountSelector").addEventListener(
   event => {
 
     const button = event.target.closest("[data-search-account-index]");
-
     if (!button) return;
 
     selectedAccountIndex = Number(button.dataset.searchAccountIndex);
@@ -1291,12 +1275,11 @@ document.getElementById("searchAccountSelector").addEventListener(
   }
 );
 
-/* SALDO REAL EN LA PANTALLA DE BUSCAR */
+/* SALDO REAL EN BUSCAR */
 
 function renderSearchBalance() {
 
   const account = getSelectedAccount();
-
   if (!account) return;
 
   const balance = (account.balances || []).find(b =>
@@ -1331,17 +1314,19 @@ function updateSearchFilterButtons() {
       !searchCustomDates && button.dataset.period === searchPeriod
     );
   });
+
+  document.getElementById("customDateToggle").classList.toggle(
+    "active",
+    searchCustomDates
+  );
 }
 
 document.querySelectorAll("[data-type]").forEach(button => {
 
   button.addEventListener("click", () => {
-
     searchType = button.dataset.type;
-
     updateSearchFilterButtons();
     renderSearchResults();
-
   });
 
 });
@@ -1383,10 +1368,8 @@ document.getElementById("customDateToggle").addEventListener(
 function updateCustomDateVisibility() {
 
   const fields = document.getElementById("customDateFields");
-  const arrow = document.getElementById("dateArrow");
 
   fields.classList.toggle("hidden", !searchCustomDates);
-  arrow.textContent = searchCustomDates ? "⌃" : "⌄";
 }
 
 document.getElementById("dateFrom").addEventListener(
@@ -1406,7 +1389,7 @@ document.getElementById("movementSearch").addEventListener(
   renderSearchResults
 );
 
-/* APLICAR TODOS LOS FILTROS */
+/* APLICAR FILTROS */
 
 function renderSearchResults() {
 
@@ -1465,7 +1448,6 @@ function renderSearchResults() {
       const range = getPeriodRange(searchPeriod);
 
       if (range) {
-
         if (!transactionDate) return false;
 
         if (
@@ -1478,7 +1460,6 @@ function renderSearchResults() {
     }
 
     return true;
-
   });
 
   results.sort((a, b) => {
@@ -1507,9 +1488,7 @@ function renderSearchResults() {
       t.merchant || t.description || "Movimiento"
     );
 
-    const date = t.transaction_date
-      ? new Date(t.transaction_date).toLocaleDateString("es-ES")
-      : "";
+    const date = formatDate(t.transaction_date);
 
     const isIncome = t.type === "income";
     const amount = euros(Math.abs(Number(t.amount || 0)));
@@ -1522,9 +1501,7 @@ function renderSearchResults() {
 
           <div class="movement-date">
             ${date}
-            ${t.category
-              ? " · " + escapeHTML(t.category)
-              : ""}
+            ${t.category ? " · " + escapeHTML(t.category) : ""}
           </div>
         </div>
 
@@ -1536,18 +1513,16 @@ function renderSearchResults() {
 
       </div>
     `;
-
   }).join("");
 }
 
-/* LIMPIAR TODOS LOS FILTROS */
+/* LIMPIAR FILTROS */
 
 document.getElementById("clearSearch").addEventListener(
   "click",
   () => {
 
     document.getElementById("movementSearch").value = "";
-
     document.getElementById("dateFrom").value = "";
     document.getElementById("dateTo").value = "";
 
@@ -1558,7 +1533,6 @@ document.getElementById("clearSearch").addEventListener(
     updateSearchFilterButtons();
     updateCustomDateVisibility();
     renderSearchResults();
-
   }
 );
 
@@ -1593,7 +1567,7 @@ async function loadBankStatus(user) {
     connected ? "Volver a conectar Imagin" : "Conectar Imagin";
 }
 
-/* MOSTRAR EL PANEL PRINCIPAL */
+/* MOSTRAR PANEL PRINCIPAL */
 
 async function showDashboard(user) {
 
