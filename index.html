@@ -321,8 +321,13 @@ label{
   white-space:nowrap
 }
 
-.income-amount{color:#60a5fa}
-.expense-amount{color:#eef4ff}
+.income-amount{color:#4ade80}
+.expense-amount{color:#f87171}
+.zero-amount{color:#94a3b8}
+.bank-overview{padding:16px 0 4px;margin-top:12px;border-top:1px solid #263244}
+.bank-overview .amount{font-size:27px;color:#eef4ff;margin:8px 0}
+.bank-overview .info{margin:4px 0}
+button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offset:3px}
 
 .more-button{
   width:100%;
@@ -648,6 +653,12 @@ label{
 
   <p id="welcome" class="info"></p>
 
+  <section class="bank-overview" aria-label="Resumen de saldos bancarios">
+    <div class="balance-label">TOTAL DE CUENTAS BANCARIAS</div>
+    <div id="bankTotal" class="amount">— €</div>
+    <p id="bankTotalNote" class="info">MYBOX todavía no incluido. Pendiente de integración.</p>
+  </section>
+
   <div class="section card">
 
     <div class="account-selector-row">
@@ -721,10 +732,10 @@ label{
     <h3>Sincronización con Google Sheets</h3>
 
     <p class="info">
-      Utilizaremos tu hoja de cálculo actual para guardar los movimientos.
+      Google Sheets dispone de una integración independiente. Esta pantalla todavía no consulta el estado de su sincronización.
     </p>
 
-    <span class="status">Pendiente de configurar</span>
+    <span class="status">Estado no consultado desde la web</span>
   </div>
 
 </main>
@@ -752,7 +763,7 @@ label{
 
     <div class="search-balance">
       <div id="searchBalanceLabel" class="search-balance-label">
-        SALDO TOTAL · CUENTA 1
+        SALDO DE LA CUENTA
       </div>
 
       <div id="searchBalance" class="search-balance-value">
@@ -899,6 +910,7 @@ let dashboardAccounts = [];
 let dashboardTransactions = [];
 let selectedAccountIndex = 0;
 let showAllMovements = false;
+let accountNames = new Map();
 
 /* ESTADO DEL BUSCADOR */
 
@@ -915,6 +927,20 @@ function showLogin(error = "") {
   message.textContent = error;
   currentUser = null;
   bankConnected = false;
+  dashboardAccounts = [];
+  dashboardTransactions = [];
+  accountNames.clear();
+  selectedAccountIndex = 0;
+  showAllMovements = false;
+  document.getElementById("accountSelector").replaceChildren();
+  document.getElementById("searchAccountSelector").replaceChildren();
+  document.getElementById("movementBox").replaceChildren();
+  document.getElementById("searchResults").replaceChildren();
+  document.getElementById("bankTotal").textContent = "— €";
+  document.getElementById("accountBalance").textContent = "— €";
+  document.getElementById("searchBalance").textContent = "— €";
+  document.getElementById("accountName").textContent = "Selecciona una cuenta";
+  document.getElementById("password").value = "";
   document.getElementById("refreshMessage").textContent = "";
   updateRefreshButton();
 }
@@ -943,57 +969,79 @@ function dateOnly(value) {
   return String(value).slice(0, 10);
 }
 
-function localDateString(date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
+function madridDateString(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(date);
+  const get = type => parts.find(p => p.type === type).value;
+  return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
 function formatDate(value) {
   const date = dateOnly(value);
   if (!date) return "";
-
   const parts = date.split("-");
   if (parts.length !== 3) return date;
-
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
 function getPeriodRange(period) {
-
-  const today = new Date();
-  const end = localDateString(today);
-
   if (period === "all") return null;
+  const end = madridDateString();
+  const [year, month] = end.split("-").map(Number);
+  const monthsBack = period === "3months" ? 2 : period === "6months" ? 5 : 0;
+  const start = new Date(Date.UTC(year, period === "year" ? 0 : month - 1 - monthsBack, 1));
+  return { from: start.toISOString().slice(0, 10), to: end };
+}
 
-  const startDate = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate()
-  );
+function accountLabel(account, index) {
+  return accountNames.get(account?.account_uid) || `Cuenta ${index + 1}`;
+}
 
-  if (period === "month") {
-    startDate.setDate(1);
+function assignAccountNames(accounts) {
+  // Nombres provisionales según el orden de las dos cuentas ya comprobadas.
+  // Durante la sesión, si cambia el orden se mantienen por UID.
+  // La asignación definitiva se hará en el backend.
+  if (!accountNames.size && accounts.length === 2 &&
+      accounts[0].account_uid && accounts[1].account_uid &&
+      accounts[0].account_uid !== accounts[1].account_uid) {
+    accountNames.set(accounts[0].account_uid, "Principal");
+    accountNames.set(accounts[1].account_uid, "Ahorros");
   }
+}
 
-  if (period === "3months") {
-    startDate.setMonth(startDate.getMonth() - 3);
+function accountBalanceEUR(account) {
+  const balance = (account.balances || []).find(b => b.balance_type === "CLBD");
+  const raw = balance?.balance_amount?.amount;
+  if (raw === null || raw === undefined || raw === "" ||
+      balance.balance_amount.currency !== "EUR") return null;
+  const amount = Number(raw);
+  return Number.isFinite(amount) ? amount : null;
+}
+
+function renderBankTotal() {
+  const values = dashboardAccounts.map(accountBalanceEUR);
+  const total = document.getElementById("bankTotal");
+  const unique = new Set(dashboardAccounts.map(a => a.account_uid));
+  if (!values.length || values.some(v => v === null) ||
+      unique.size !== values.length || unique.has(undefined) || unique.has(null) || unique.has("")) {
+    total.textContent = "No disponible";
+    return;
   }
+  total.textContent = euros(values.reduce((sum, v) => sum + Math.round(v * 100), 0) / 100);
+}
 
-  if (period === "6months") {
-    startDate.setMonth(startDate.getMonth() - 6);
-  }
-
-  if (period === "year") {
-    startDate.setMonth(0, 1);
-  }
-
-  return {
-    from: localDateString(startDate),
-    to: end
-  };
+function movementPresentation(t) {
+  if (t.amount === null || t.amount === undefined || t.amount === "") return { cls: "zero-amount", text: "No disponible" };
+  let value = Number(t.amount);
+  if (!Number.isFinite(value)) return { cls: "zero-amount", text: "No disponible" };
+  if (t.type === "expense" && value > 0) value = -value;
+  const cls = value > 0 ? "income-amount" : value < 0 ? "expense-amount" : "zero-amount";
+  const currency = t.currency || "EUR";
+  const formatted = /^[A-Z]{3}$/.test(currency)
+    ? Math.abs(value).toLocaleString("es-ES", { style:"currency", currency })
+    : String(Math.abs(value));
+  return { cls, text: (value > 0 ? "+" : value < 0 ? "−" : "") + formatted };
 }
 
 /* CUENTA Y MOVIMIENTOS DE ESA CUENTA */
@@ -1032,6 +1080,8 @@ async function loadTransactions(user, conservarSeleccion = false) {
     .order("created_at", { ascending: false })
     .limit(1);
 
+  if (currentUser?.id !== user.id) return false;
+
   if (connectionError) {
     console.error(connectionError);
     box.textContent = "Error al consultar la conexión bancaria.";
@@ -1045,26 +1095,34 @@ async function loadTransactions(user, conservarSeleccion = false) {
 
   const connection = connections[0];
 
-  const nextAccounts = connection.account_balances || [];
+  const nextAccounts = Array.isArray(connection.account_balances) ? connection.account_balances : [];
 
-  const { data: transactions, error } = await client
-    .from("transactions")
-    .select("external_id,transaction_date,description,merchant,amount,currency,category,type")
-    .eq("user_id", user.id)
-    .eq("bank_connection_id", connection.id)
-    .order("transaction_date", { ascending: false })
-    .limit(500);
-
-  if (error) {
-    console.error(error);
-    box.textContent = "Error al cargar los movimientos.";
-    return false;
+  // Carga paginada: no truncar el historial en 500 movimientos.
+  const transactions = [];
+  const pageSize = 250;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data: page, error } = await client
+      .from("transactions")
+      .select("external_id,transaction_date,description,merchant,amount,currency,category,type")
+      .eq("user_id", user.id)
+      .eq("bank_connection_id", connection.id)
+      .order("transaction_date", { ascending: false })
+      .order("external_id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (currentUser?.id !== user.id) return false;
+    if (error || !Array.isArray(page)) {
+      box.textContent = "Error al cargar los movimientos.";
+      return false;
+    }
+    transactions.push(...page);
+    if (page.length < pageSize) break;
   }
 
   if (currentUser?.id !== user.id) return false;
-
   dashboardAccounts = nextAccounts;
-  dashboardTransactions = transactions || [];
+  dashboardTransactions = transactions;
+  assignAccountNames(dashboardAccounts);
+  renderBankTotal();
 
   if (!dashboardAccounts.length) {
     box.innerHTML = `
@@ -1099,7 +1157,7 @@ function renderAccountDashboard() {
       class="account-tab ${index === selectedAccountIndex ? "active" : ""}"
       data-account-index="${index}"
     >
-      Cuenta ${index + 1}
+      ${escapeHTML(accountLabel(account, index))}
     </button>
   `).join("");
 
@@ -1134,10 +1192,10 @@ function renderSelectedAccount() {
     balanceAmount;
 
   document.querySelector(".balance-label").textContent =
-    "SALDO TOTAL · CUENTA " + (selectedAccountIndex + 1);
+    "SALDO · " + accountLabel(account, selectedAccountIndex).toUpperCase();
 
   document.getElementById("accountName").textContent =
-    "Cuenta " + (selectedAccountIndex + 1) + " · Imagin";
+    accountLabel(account, selectedAccountIndex) + " · Imagin";
 
   const visibleTransactions = showAllMovements
     ? accountTransactions
@@ -1168,23 +1226,22 @@ function renderSelectedAccount() {
 
     const date = formatDate(t.transaction_date);
 
-    const isIncome = t.type === "income";
-    const amount = euros(Math.abs(Number(t.amount)));
+    const movement = movementPresentation(t);
 
     return `
       <div class="movement-row">
         <div class="movement-description">
           <div class="movement-name">${description}</div>
           <div class="movement-date">
-            ${date}
+            ${escapeHTML(date)}
             ${t.category ? " · " + escapeHTML(t.category) : ""}
           </div>
         </div>
 
         <div class="movement-amount ${
-          isIncome ? "income-amount" : "expense-amount"
+          movement.cls
         }">
-          ${isIncome ? "+" : "-"}${amount}
+          ${escapeHTML(movement.text)}
         </div>
       </div>
     `;
@@ -1340,7 +1397,7 @@ function renderSearchAccountSelector() {
       class="account-tab ${index === selectedAccountIndex ? "active" : ""}"
       data-search-account-index="${index}"
     >
-      Cuenta ${index + 1}
+      ${escapeHTML(accountLabel(account, index))}
     </button>
   `).join("");
 }
@@ -1375,7 +1432,7 @@ function renderSearchBalance() {
     : "No disponible";
 
   document.getElementById("searchBalanceLabel").textContent =
-    "SALDO TOTAL · CUENTA " + (selectedAccountIndex + 1);
+    "SALDO · " + accountLabel(account, selectedAccountIndex).toUpperCase();
 
   document.getElementById("searchBalance").textContent =
     balanceAmount;
@@ -1574,8 +1631,7 @@ function renderSearchResults() {
 
     const date = formatDate(t.transaction_date);
 
-    const isIncome = t.type === "income";
-    const amount = euros(Math.abs(Number(t.amount || 0)));
+    const movement = movementPresentation(t);
 
     return `
       <div class="movement-row">
@@ -1584,15 +1640,15 @@ function renderSearchResults() {
           <div class="movement-name">${description}</div>
 
           <div class="movement-date">
-            ${date}
+            ${escapeHTML(date)}
             ${t.category ? " · " + escapeHTML(t.category) : ""}
           </div>
         </div>
 
         <div class="movement-amount ${
-          isIncome ? "income-amount" : "expense-amount"
+          movement.cls
         }">
-          ${isIncome ? "+" : "-"}${amount}
+          ${escapeHTML(movement.text)}
         </div>
 
       </div>
@@ -1669,7 +1725,7 @@ async function showDashboard(user) {
     user.email || "";
 
   document.getElementById("welcome").textContent =
-    "Cuenta de administrador · " + (user.email || "");
+    "Sesión iniciada · " + (user.email || "");
 
   await Promise.all([
     loadTransactions(user),
