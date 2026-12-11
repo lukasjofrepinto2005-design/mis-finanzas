@@ -612,6 +612,24 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
     padding:10px 1px
   }
 }
+/* MYBOX · diseño integrado */
+.mybox-card{background:#102039;border:1px solid #26354b;border-radius:12px;padding:20px;margin:0 0 12px}
+.mybox-card h3{margin:0;color:#eef4ff;font-size:15px;font-weight:600}
+.mybox-heading,.mybox-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mybox-row{font-size:14px;padding:7px 0}
+.mybox-row span:first-child{color:#a9bddb}
+.mybox-row strong{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.mybox-insurance{color:#e5aa65!important}.mybox-investment{color:#48bda0!important}
+.mybox-divider{border:0;border-top:1px solid #26354b;margin:10px 0}
+.mybox-split{display:flex;height:7px;gap:2px;margin:12px 0 6px;border-radius:8px;overflow:hidden;background:#26354b}
+.mybox-split span{display:block;height:100%}
+.mybox-history summary{cursor:pointer;color:#60a5fa;font-size:14px;padding:8px 0;list-style-position:inside}
+.mybox-history table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px;font-variant-numeric:tabular-nums}
+.mybox-history th,.mybox-history td{text-align:right;padding:10px 3px;border-bottom:1px solid #26354b;white-space:nowrap}
+.mybox-history th{color:#94a3b8;font-weight:normal}.mybox-history th:first-child,.mybox-history td:first-child{text-align:left}
+.mybox-history .history-scroll{overflow-x:auto}
+.mybox-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:600px){.mybox-card{padding:15px}.mybox-row{font-size:13px}.mybox-history th,.mybox-history td{font-size:11px}}
 </style>
 </head>
 
@@ -654,9 +672,9 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
   <p id="welcome" class="info"></p>
 
   <section class="bank-overview" aria-label="Resumen de saldos bancarios">
-    <div class="balance-label">TOTAL DE CUENTAS BANCARIAS</div>
+    <div id="bankTotalLabel" class="balance-label">PATRIMONIO TOTAL ESTIMADO</div>
     <div id="bankTotal" class="amount">— €</div>
-    <p id="bankTotalNote" class="info">MYBOX todavía no incluido. Pendiente de integración.</p>
+    <p id="bankTotalNote" class="info">Consultando saldos y valoración de MYBOX…</p>
   </section>
 
   <div class="section card">
@@ -675,7 +693,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
 
     <div class="balance-panel">
       <div class="balance-heading">
-        <div class="balance-label">SALDO TOTAL · CUENTA</div>
+        <div id="accountBalanceLabel" class="balance-label">SALDO TOTAL · CUENTA</div>
         <button type="button" id="refreshBank" class="refresh-button" disabled>
           ↻ Actualizar ahora
         </button>
@@ -687,7 +705,9 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
       <p id="refreshMessage" class="info refresh-message" role="status" aria-live="polite"></p>
     </div>
 
-    <div class="movement-heading">
+    <div id="myboxPanel" class="hidden"></div>
+
+    <div id="bankMovementHeading" class="movement-heading">
       <h3>Movimientos recientes</h3>
       <span class="movement-count" id="movementCount">
         Últimos 5
@@ -844,7 +864,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
     </div>
 
     <div class="search-results-heading">
-      <h3>Movimientos</h3>
+      <h3 id="searchResultsTitle">Movimientos</h3>
       <span id="searchResultCount" class="search-result-count">
         0 resultados
       </span>
@@ -902,7 +922,7 @@ let bankRefreshing = false;
 
 function updateRefreshButton() {
   const button = document.getElementById("refreshBank");
-  button.disabled = !currentUser || !bankConnected || bankRefreshing;
+  button.disabled = !currentUser || !bankConnected || bankRefreshing || passiveRefreshing;
   button.textContent = bankRefreshing ? "Actualizando..." : "↻ Actualizar ahora";
 }
 
@@ -911,6 +931,13 @@ let dashboardTransactions = [];
 let selectedAccountIndex = 0;
 let showAllMovements = false;
 let accountNames = new Map();
+let mybox = null;
+let myboxState = "loading";
+let selectedMybox = false;
+let myboxHistoryOpen = false;
+let myboxLoadVersion = 0;
+let bankLoadVersion = 0;
+let passiveRefreshing = false;
 
 /* ESTADO DEL BUSCADOR */
 
@@ -926,6 +953,19 @@ function showLogin(error = "") {
   closeSearchScreen();
   message.textContent = error;
   currentUser = null;
+  myboxLoadVersion++;
+  bankLoadVersion++;
+  mybox = null;
+  myboxState = "loading";
+  selectedMybox = false;
+  myboxHistoryOpen = false;
+  document.getElementById("myboxPanel").replaceChildren();
+  document.getElementById("myboxPanel").classList.add("hidden");
+  document.getElementById("bankTotalLabel").textContent = "PATRIMONIO TOTAL ESTIMADO";
+  document.getElementById("bankTotalNote").textContent = "";
+  document.getElementById("accountBalanceLabel").textContent = "SALDO TOTAL · CUENTA";
+  document.getElementById("bankMovementHeading").classList.remove("hidden");
+  document.getElementById("movementBox").classList.remove("hidden");
   bankConnected = false;
   dashboardAccounts = [];
   dashboardTransactions = [];
@@ -1011,7 +1051,7 @@ function assignAccountNames(accounts) {
 }
 
 function accountBalanceEUR(account) {
-  const balance = (account.balances || []).find(b => b.balance_type === "CLBD");
+  const balance = (account?.balances || []).find(b => b.balance_type === "CLBD");
   const raw = balance?.balance_amount?.amount;
   if (raw === null || raw === undefined || raw === "" ||
       balance.balance_amount.currency !== "EUR") return null;
@@ -1022,13 +1062,148 @@ function accountBalanceEUR(account) {
 function renderBankTotal() {
   const values = dashboardAccounts.map(accountBalanceEUR);
   const total = document.getElementById("bankTotal");
+  const label = document.getElementById("bankTotalLabel");
+  const note = document.getElementById("bankTotalNote");
   const unique = new Set(dashboardAccounts.map(a => a.account_uid));
-  if (!values.length || values.some(v => v === null) ||
-      unique.size !== values.length || unique.has(undefined) || unique.has(null) || unique.has("")) {
-    total.textContent = "No disponible";
+  const bankValid = values.length && !values.some(v => v === null) &&
+    unique.size === values.length && !unique.has(undefined) && !unique.has(null) && !unique.has("");
+  const bankCents = bankValid ? values.reduce((sum, v) => sum + Math.round(v * 100), 0) : null;
+  const summary = myboxSummary();
+  const complete = bankCents !== null && myboxState === "ready" && summary !== null;
+  label.textContent = complete ? "PATRIMONIO TOTAL ESTIMADO" : "TOTAL DE CUENTAS BANCARIAS";
+  total.textContent = bankCents === null ? "No disponible" : euros((bankCents + (complete ? summary.estimated : 0)) / 100);
+  note.textContent = complete
+    ? `Saldo bancario: ${euros(bankCents / 100)} · MYBOX estimado: ${euros(summary.estimated / 100)}`
+    : myboxState === "none" ? "Saldo bancario disponible en la consulta. Sin contrato MYBOX registrado."
+    : myboxState === "loading" ? "Consultando MYBOX…"
+    : bankCents === null ? "No se dispone de todos los saldos bancarios; patrimonio total no calculado."
+    : "MYBOX no disponible; no está incluido en el total.";
+}
+
+/* MYBOX · datos propios, consultas de solo lectura y cálculo en céntimos */
+function moneyCents(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) && Number.isSafeInteger(Math.round(n * 100)) ? Math.round(n * 100) : null;
+}
+
+function myboxSummary() {
+  if (!mybox) return null;
+  const c = mybox.contract;
+  const reference = moneyCents(c.reference_value);
+  if (reference === null || !c.reference_date) return null;
+  let total = 0, investment = 0, insurance = 0, afterReference = 0;
+  for (const p of mybox.payments) {
+    const a = moneyCents(p.amount), i = moneyCents(p.investment), v = moneyCents(p.insurance);
+    if ([a,i,v].some(x => x === null) || a !== i + v || a <= 0 || i < 0 || v < 0 || !p.paid_on) return null;
+    total += a; investment += i; insurance += v;
+    if (p.paid_on > c.reference_date) afterReference += i;
+  }
+  return { total, investment, insurance, estimated: reference + afterReference, afterReference, count: mybox.payments.length };
+}
+
+async function loadMybox(user) {
+  const version = ++myboxLoadVersion;
+  const valid = () => currentUser?.id === user.id && version === myboxLoadVersion;
+  try {
+    const { data: contracts, error } = await client.from("mybox_contracts")
+      .select("id,product_name,provider,start_date,reference_date,reference_value,monthly_payment,monthly_investment,monthly_insurance,annual_increase")
+      .eq("user_id", user.id).limit(2);
+    if (!valid()) return false;
+    if (error || !Array.isArray(contracts) || contracts.length > 1) throw new Error("Contrato MYBOX no disponible o ambiguo");
+    if (!contracts.length) {
+      mybox = null; myboxState = "none"; selectedMybox = false;
+    } else {
+      const contract = contracts[0];
+      const payments = [];
+      for (let offset = 0; ; offset += 250) {
+        const { data: page, error: paymentError } = await client.from("mybox_payments")
+          .select("payment_month,paid_on,amount,investment,insurance,source")
+          .eq("contract_id", contract.id).order("payment_month", { ascending: false }).range(offset, offset + 249);
+        if (!valid()) return false;
+        if (paymentError || !Array.isArray(page)) throw new Error("Historial MYBOX no disponible");
+        payments.push(...page);
+        if (page.length < 250) break;
+      }
+      if (!valid()) return false;
+      mybox = { contract, payments };
+      if (!myboxSummary()) throw new Error("Importes MYBOX incoherentes");
+      myboxState = "ready";
+    }
+  } catch (error) {
+    if (!valid()) return false;
+    mybox = null; myboxState = "error";
+    console.error("No se pudo consultar MYBOX");
+  }
+  if (!valid()) return false;
+  renderBankTotal();
+  renderAccountDashboard();
+  return myboxState !== "error";
+}
+
+function myboxTabVisible() {
+  return myboxState === "ready" || myboxState === "error";
+}
+
+function myboxTab(attribute) {
+  return myboxTabVisible() ? `<button type="button" class="account-tab ${selectedMybox ? "active" : ""}" ${attribute}="mybox">MYBOX</button>` : "";
+}
+
+function myboxRow(label, value, cls = "") {
+  return `<div class="mybox-row"><span>${escapeHTML(label)}</span><strong class="${cls}">${escapeHTML(value)}</strong></div>`;
+}
+
+function renderMyboxPanel() {
+  const panel = document.getElementById("myboxPanel");
+  const label = document.getElementById("accountBalanceLabel");
+  const summary = myboxSummary();
+  label.textContent = "VALORACIÓN ESTIMADA ACTUAL · MYBOX";
+  document.getElementById("accountBalance").textContent = summary ? euros(summary.estimated / 100) : "No disponible";
+  document.getElementById("accountName").textContent = mybox ? `${mybox.contract.product_name} · ${mybox.contract.provider} · Referencia: ${formatDate(mybox.contract.reference_date)}` : "No se pudo cargar MYBOX";
+  if (!summary) {
+    panel.innerHTML = '<div class="mybox-card info">No se pudieron consultar los datos de MYBOX. Recarga la página para volver a intentarlo.</div>';
     return;
   }
-  total.textContent = euros(values.reduce((sum, v) => sum + Math.round(v * 100), 0) / 100);
+  const c = mybox.contract;
+  const monthly = moneyCents(c.monthly_payment), inv = moneyCents(c.monthly_investment), ins = moneyCents(c.monthly_insurance);
+  const money = n => n === null ? "No disponible" : euros(n / 100);
+  const share = monthly > 0 && inv >= 0 && ins >= 0 && inv + ins === monthly ? inv / monthly * 100 : null;
+  const rows = mybox.payments.map(p => `<tr><td>${escapeHTML(formatDate(p.paid_on))}</td><td>${escapeHTML(money(moneyCents(p.investment)))}</td><td class="mybox-insurance">${escapeHTML(money(moneyCents(p.insurance)))}</td><td>${escapeHTML(money(moneyCents(p.amount)))}</td></tr>`).join("");
+  panel.innerHTML = `
+    <section class="mybox-card">
+      <div class="mybox-heading"><h3>MYBOX</h3><span class="info">${escapeHTML(c.product_name)}</span></div>
+      <hr class="mybox-divider">
+      ${myboxRow("Capital aportado", money(summary.investment))}
+      ${myboxRow("Seguro pagado acumulado", money(summary.insurance), "mybox-insurance")}
+      <hr class="mybox-divider">
+      ${myboxRow("Total pagado", money(summary.total))}
+      <p class="info">Valor estimado: última valoración registrada más las aportaciones posteriores. No refleja la rentabilidad actual del fondo.</p>
+    </section>
+    <section class="mybox-card">
+      <div class="mybox-heading"><h3>Cuota mensual registrada</h3><strong>${escapeHTML(money(monthly))}</strong></div>
+      ${share === null ? "" : `<div class="mybox-split" aria-hidden="true"><span style="width:${share}%;background:#48bda0"></span><span style="width:${100-share}%;background:#e5aa65"></span></div>`}
+      ${myboxRow("Inversión", money(inv), "mybox-investment")}
+      ${myboxRow("Seguro", money(ins), "mybox-insurance")}
+    </section>
+    <section class="mybox-card">
+      <h3>Datos del contrato</h3><hr class="mybox-divider">
+      ${myboxRow("Entidad", c.provider)}
+      ${myboxRow("Fecha de inicio", formatDate(c.start_date))}
+      ${myboxRow("Cuotas abonadas", String(summary.count))}
+      ${myboxRow("Incremento anual de cuota", c.annual_increase == null ? "No disponible" : Number(c.annual_increase).toLocaleString("es-ES") + " %")}
+      <hr class="mybox-divider">
+      <details class="mybox-history" ${myboxHistoryOpen ? "open" : ""}><summary>Historial de aportaciones</summary>
+      <div class="history-scroll"><table><thead><tr><th>Fecha</th><th>Inversión</th><th>Seguro</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table></div></details>
+      <p class="info">Cuotas ordinarias detectadas al sincronizar Imagin. Las cuotas nuevas con un importe distinto o posteriores al periodo configurado requieren verificar el desglose.</p>
+    </section>`;
+  panel.querySelector("details")?.addEventListener("toggle", e => { myboxHistoryOpen = e.target.open; });
+}
+
+function myboxSearchTransactions() {
+  return mybox ? mybox.payments.map(p => ({
+    transaction_date: p.paid_on, description: "Cuota MYBOX · Aportación " + euros(p.investment) + " · Seguro " + euros(p.insurance),
+    merchant: "", amount: p.amount, currency: "EUR", category: "Cuota MYBOX (historial del contrato)", type: "expense"
+  })) : [];
 }
 
 function movementPresentation(t) {
@@ -1051,6 +1226,7 @@ function getSelectedAccount() {
 }
 
 function getSelectedAccountTransactions() {
+  if (selectedMybox) return myboxSearchTransactions();
 
   const account = getSelectedAccount();
 
@@ -1067,8 +1243,8 @@ function getSelectedAccountTransactions() {
 
 async function loadTransactions(user, conservarSeleccion = false) {
 
-  const previousUid = conservarSeleccion ? getSelectedAccount()?.account_uid : null;
-  const previousShowAll = showAllMovements;
+  const version = ++bankLoadVersion;
+  const valid = () => currentUser?.id === user.id && version === bankLoadVersion;
 
   const box = document.getElementById("movementBox");
 
@@ -1080,7 +1256,7 @@ async function loadTransactions(user, conservarSeleccion = false) {
     .order("created_at", { ascending: false })
     .limit(1);
 
-  if (currentUser?.id !== user.id) return false;
+  if (!valid()) return false;
 
   if (connectionError) {
     console.error(connectionError);
@@ -1109,7 +1285,7 @@ async function loadTransactions(user, conservarSeleccion = false) {
       .order("transaction_date", { ascending: false })
       .order("external_id", { ascending: true })
       .range(offset, offset + pageSize - 1);
-    if (currentUser?.id !== user.id) return false;
+    if (!valid()) return false;
     if (error || !Array.isArray(page)) {
       box.textContent = "Error al cargar los movimientos.";
       return false;
@@ -1118,7 +1294,9 @@ async function loadTransactions(user, conservarSeleccion = false) {
     if (page.length < pageSize) break;
   }
 
-  if (currentUser?.id !== user.id) return false;
+  if (!valid()) return false;
+  const previousUid = conservarSeleccion ? getSelectedAccount()?.account_uid : null;
+  const previousShowAll = showAllMovements;
   dashboardAccounts = nextAccounts;
   dashboardTransactions = transactions;
   assignAccountNames(dashboardAccounts);
@@ -1131,6 +1309,7 @@ async function loadTransactions(user, conservarSeleccion = false) {
         No hay saldos bancarios disponibles.
       </div>
     `;
+    renderAccountDashboard();
     return false;
   }
 
@@ -1154,13 +1333,13 @@ function renderAccountDashboard() {
   selector.innerHTML = dashboardAccounts.map((account, index) => `
     <button
       type="button"
-      class="account-tab ${index === selectedAccountIndex ? "active" : ""}"
+      class="account-tab ${!selectedMybox && index === selectedAccountIndex ? "active" : ""}"
       data-account-index="${index}"
     >
       ${escapeHTML(accountLabel(account, index))}
     </button>
-  `).join("");
-
+  `).join("") + myboxTab("data-account-index");
+  selector.classList.toggle("mybox-tabs", myboxTabVisible());
   renderSelectedAccount();
 
   if (!document.getElementById("searchScreen").classList.contains("hidden")) {
@@ -1173,25 +1352,27 @@ function renderAccountDashboard() {
 /* SALDO Y MOVIMIENTOS PRINCIPALES */
 
 function renderSelectedAccount() {
-
+  document.getElementById("myboxPanel").classList.toggle("hidden", !selectedMybox);
+  document.getElementById("bankMovementHeading").classList.toggle("hidden", selectedMybox);
+  document.getElementById("movementBox").classList.toggle("hidden", selectedMybox);
+  if (selectedMybox) { renderMyboxPanel(); return; }
   const account = getSelectedAccount();
-
-  if (!account) return;
+  if (!account) {
+    document.getElementById("accountBalanceLabel").textContent = "SALDO · CUENTA BANCARIA";
+    document.getElementById("accountBalance").textContent = "No disponible";
+    document.getElementById("accountName").textContent = "No hay cuentas disponibles";
+    return;
+  }
 
   const accountTransactions = getSelectedAccountTransactions();
 
-  const balance = (account.balances || []).find(b =>
-    b.balance_type === "CLBD"
-  );
-
-  const balanceAmount = balance
-    ? euros(Number(balance.balance_amount.amount))
-    : "No disponible";
+  const value = accountBalanceEUR(account);
+  const balanceAmount = value === null ? "No disponible" : euros(value);
 
   document.getElementById("accountBalance").textContent =
     balanceAmount;
 
-  document.querySelector(".balance-label").textContent =
+  document.getElementById("accountBalanceLabel").textContent =
     "SALDO · " + accountLabel(account, selectedAccountIndex).toUpperCase();
 
   document.getElementById("accountName").textContent =
@@ -1278,7 +1459,8 @@ document.getElementById("accountSelector").addEventListener(
     const button = event.target.closest("[data-account-index]");
     if (!button) return;
 
-    selectedAccountIndex = Number(button.dataset.accountIndex);
+    selectedMybox = button.dataset.accountIndex === "mybox";
+    if (!selectedMybox) selectedAccountIndex = Number(button.dataset.accountIndex);
     showAllMovements = false;
 
     renderAccountDashboard();
@@ -1302,7 +1484,7 @@ document.getElementById("movementBox").addEventListener(
 
 function openSearchScreen(addHistory = true) {
 
-  if (!currentUser || !dashboardAccounts.length || searchBackPending) return;
+  if (!currentUser || (!dashboardAccounts.length && !myboxTabVisible()) || searchBackPending) return;
   if (!document.getElementById("searchScreen").classList.contains("hidden")) return;
 
   if (addHistory && !history.state?.misFinanzasSearch) {
@@ -1351,7 +1533,7 @@ function closeSearchScreen() {
 // El botón Atrás del navegador o del móvil cierra Buscar.
 window.addEventListener("popstate", () => {
   searchBackPending = false;
-  if (history.state?.misFinanzasSearch && currentUser && dashboardAccounts.length) {
+  if (history.state?.misFinanzasSearch && currentUser && (dashboardAccounts.length || myboxTabVisible())) {
     openSearchScreen(false);
   } else {
     hideSearchScreen();
@@ -1394,12 +1576,13 @@ function renderSearchAccountSelector() {
   selector.innerHTML = dashboardAccounts.map((account, index) => `
     <button
       type="button"
-      class="account-tab ${index === selectedAccountIndex ? "active" : ""}"
+      class="account-tab ${!selectedMybox && index === selectedAccountIndex ? "active" : ""}"
       data-search-account-index="${index}"
     >
       ${escapeHTML(accountLabel(account, index))}
     </button>
-  `).join("");
+  `).join("") + myboxTab("data-search-account-index");
+  selector.classList.toggle("mybox-tabs", myboxTabVisible());
 }
 
 document.getElementById("searchAccountSelector").addEventListener(
@@ -1409,7 +1592,8 @@ document.getElementById("searchAccountSelector").addEventListener(
     const button = event.target.closest("[data-search-account-index]");
     if (!button) return;
 
-    selectedAccountIndex = Number(button.dataset.searchAccountIndex);
+    selectedMybox = button.dataset.searchAccountIndex === "mybox";
+    if (!selectedMybox) selectedAccountIndex = Number(button.dataset.searchAccountIndex);
     showAllMovements = false;
 
     renderAccountDashboard();
@@ -1419,17 +1603,18 @@ document.getElementById("searchAccountSelector").addEventListener(
 /* SALDO REAL EN BUSCAR */
 
 function renderSearchBalance() {
-
+  document.getElementById("searchResultsTitle").textContent = selectedMybox ? "Historial de cuotas MYBOX" : "Movimientos";
+  if (selectedMybox) {
+    const summary = myboxSummary();
+    document.getElementById("searchBalanceLabel").textContent = "VALORACIÓN ESTIMADA · MYBOX";
+    document.getElementById("searchBalance").textContent = summary ? euros(summary.estimated / 100) : "No disponible";
+    return;
+  }
   const account = getSelectedAccount();
   if (!account) return;
 
-  const balance = (account.balances || []).find(b =>
-    b.balance_type === "CLBD"
-  );
-
-  const balanceAmount = balance
-    ? euros(Number(balance.balance_amount.amount))
-    : "No disponible";
+  const value = accountBalanceEUR(account);
+  const balanceAmount = value === null ? "No disponible" : euros(value);
 
   document.getElementById("searchBalanceLabel").textContent =
     "SALDO · " + accountLabel(account, selectedAccountIndex).toUpperCase();
@@ -1614,6 +1799,11 @@ function renderSearchResults() {
 
   const box = document.getElementById("searchResults");
 
+  if (selectedMybox && myboxState !== "ready") {
+    box.textContent = "No se pudo consultar el historial de MYBOX.";
+    document.getElementById("searchResultCount").textContent = "No disponible";
+    return;
+  }
   if (!results.length) {
     box.innerHTML = `
       <div class="search-no-results">
@@ -1714,7 +1904,7 @@ async function loadBankStatus(user) {
 /* MOSTRAR PANEL PRINCIPAL */
 
 async function showDashboard(user) {
-
+  if (currentUser && currentUser.id !== user.id) showLogin();
   currentUser = user;
 
   loginSection.classList.add("hidden");
@@ -1729,11 +1919,16 @@ async function showDashboard(user) {
 
   await Promise.all([
     loadTransactions(user),
-    loadBankStatus(user)
+    loadBankStatus(user),
+    loadMybox(user)
   ]);
 
+  if (currentUser?.id === user.id && !dashboardAccounts.length && myboxTabVisible()) {
+    selectedMybox = true;
+    renderAccountDashboard();
+  }
   if (currentUser?.id === user.id && history.state?.misFinanzasSearch) {
-    if (dashboardAccounts.length) openSearchScreen(false);
+    if (dashboardAccounts.length || myboxTabVisible()) openSearchScreen(false);
     else closeSearchScreen();
   }
 }
@@ -1841,7 +2036,7 @@ document.getElementById("connectBank").addEventListener(
 /* ACTUALIZAR BANCO MANUALMENTE */
 
 document.getElementById("refreshBank").addEventListener("click", async () => {
-  if (!currentUser || !bankConnected || bankRefreshing) return;
+  if (!currentUser || !bankConnected || bankRefreshing || passiveRefreshing) return;
 
   const user = currentUser;
   const status = document.getElementById("refreshMessage");
@@ -1883,7 +2078,9 @@ document.getElementById("refreshBank").addEventListener("click", async () => {
       throw new Error("No se pudo actualizar el banco. Tus datos guardados siguen disponibles.");
     }
 
-    const loaded = await loadTransactions(user, true);
+    const [loaded, myboxLoaded] = await Promise.all([
+      loadTransactions(user, true), loadMybox(user)
+    ]);
     if (currentUser?.id !== user.id) return;
     if (!loaded) {
       throw new Error("El banco se sincronizó, pero no se pudo recargar el panel. Recarga la página.");
@@ -1892,6 +2089,7 @@ document.getElementById("refreshBank").addEventListener("click", async () => {
     status.textContent = count === 0
       ? "Actualización completada. No hay movimientos nuevos."
       : `Actualización completada. ${count} ${count === 1 ? "movimiento nuevo" : "movimientos nuevos"}.`;
+    if (!myboxLoaded || result.mybox_actualizado === false) status.textContent += " MYBOX pendiente de actualizar.";
   } catch (error) {
     if (currentUser?.id === user.id) {
       status.textContent = error instanceof Error ? error.message : "Error de actualización.";
@@ -1901,6 +2099,17 @@ document.getElementById("refreshBank").addEventListener("click", async () => {
     updateRefreshButton();
   }
 });
+
+/* Recarga de datos guardados; no invoca Enable Banking ni consume su límite. */
+async function refreshStoredData() {
+  if (!currentUser || document.hidden || bankRefreshing || passiveRefreshing) return;
+  const user = currentUser;
+  passiveRefreshing = true;
+  updateRefreshButton();
+  try { await Promise.all([loadTransactions(user, true), loadMybox(user)]); }
+  finally { passiveRefreshing = false; updateRefreshButton(); }
+}
+setInterval(() => { refreshStoredData().catch(() => console.error("No se pudieron recargar los datos guardados")); }, 5 * 60 * 1000);
 
 /* CONTROL DE AUTENTICACIÓN */
 
