@@ -817,6 +817,8 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
       <button type="button" class="search-chip" data-type="expense">
         Gastos
       </button>
+      <button type="button" class="search-chip" data-type="transfer">Traspasos</button>
+      <button type="button" class="search-chip" data-type="refund">Devoluciones</button>
     </div>
 
     <div class="search-filter-label">Periodo</div>
@@ -1192,6 +1194,17 @@ function myboxSearchTransactions() {
   })) : [];
 }
 
+function categoriaEstadistica(t) {
+  return t.reporting_category || t.category || "Otros";
+}
+function tipoEstadistico(t) {
+  return t.reporting_type || (t.type === "income" ? "Ingreso" : "Gasto");
+}
+function etiquetaEstadistica(t) {
+  const tipo = tipoEstadistico(t);
+  return categoriaEstadistica(t) + ((tipo === "Traspaso" || tipo === "Devolución") ? " · " + tipo : "");
+}
+
 function movementPresentation(t) {
   if (t.amount === null || t.amount === undefined || t.amount === "") return { cls: "zero-amount", text: "No disponible" };
   let value = Number(t.amount);
@@ -1270,7 +1283,7 @@ async function loadTransactions(user, conservarSeleccion = false) {
   for (let offset = 0; ; offset += pageSize) {
     const { data: page, error } = await client
       .from("transactions")
-      .select("external_id,transaction_date,description,merchant,amount,currency,category,type")
+      .select("external_id,transaction_date,description,merchant,amount,currency,category,type,reporting_category,reporting_type")
       .eq("user_id", user.id)
       .eq("bank_connection_id", connection.id)
       .order("transaction_date", { ascending: false })
@@ -1405,7 +1418,7 @@ function renderSelectedAccount() {
           <div class="movement-name">${description}</div>
           <div class="movement-date">
             ${escapeHTML(date)}
-            ${t.category ? " · " + escapeHTML(t.category) : ""}
+            ${" · " + escapeHTML(etiquetaEstadistica(t))}
           </div>
         </div>
 
@@ -1718,7 +1731,7 @@ function renderSearchResults() {
 
     const description = String(t.description || "");
     const merchant = String(t.merchant || "");
-    const category = String(t.category || "");
+    const category = etiquetaEstadistica(t);
     const amount = Number(t.amount || 0);
 
     const formattedAmount = euros(Math.abs(amount));
@@ -1736,13 +1749,8 @@ function renderSearchResults() {
       return false;
     }
 
-    if (searchType === "income" && t.type !== "income") {
-      return false;
-    }
-
-    if (searchType === "expense" && t.type !== "expense") {
-      return false;
-    }
+    const tipos = { income: "Ingreso", expense: "Gasto", transfer: "Traspaso", refund: "Devolución" };
+    if (searchType !== "all" && tipoEstadistico(t) !== tipos[searchType]) return false;
 
     const transactionDate = dateOnly(t.transaction_date);
 
@@ -1821,7 +1829,7 @@ function renderSearchResults() {
 
           <div class="movement-date">
             ${escapeHTML(date)}
-            ${t.category ? " · " + escapeHTML(t.category) : ""}
+            ${" · " + escapeHTML(etiquetaEstadistica(t))}
           </div>
         </div>
 
