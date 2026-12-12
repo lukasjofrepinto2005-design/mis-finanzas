@@ -2200,6 +2200,52 @@ function statsCalculate(transactions, accounts, account, range, payments) {
   const expenses = totals.gross + totals.insurance - totals.refunds;
   return { ...totals, expenses, operating:totals.income-expenses, net:totals.income-expenses-totals.investment-totals.unallocated, categories:[...cats].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])), months:[...months].sort((a,b)=>a[0].localeCompare(b[0])) };
 }
+// Conciliación del mes actual: no presupone que el remanente sea un saldo histórico certificado.
+function conciliarMesActual(transactions, accounts, account, today) {
+  const start = today.slice(0,7) + "-01";
+  const selected = accounts.filter(a => account === "all" || a.account_name === account);
+  if (!selected.length) throw new Error("Cuenta no disponible");
+  const keys = new Set(selected.map(a => a.account_key));
+  const balances = selected.map(a => moneyCents(accountBalanceEUR(a)));
+  if (balances.some(n => n === null)) throw new Error("Saldo contable CLBD no disponible");
+  const r = {bank:balances.reduce((a,b)=>a+b,0), actual:0, budget:0, future:0, salary:0, income:0, transferIn:0, transferOut:0, expenses:0, saving:0, cash:0};
+  for (const t of transactions) {
+    if (!keys.has(String(t.external_id).split(":")[0])) continue;
+    const real = statsDate(t.transaction_date), date = t.reporting_date, amount = moneyCents(t.amount);
+    if (!real || !/^\d{4}-\d{2}-\d{2}$/.test(date || "") || amount === null || amount < 0 || !["income","expense"].includes(t.type) || t.currency !== "EUR") throw new Error("Movimiento inválido");
+    if (real > today) throw new Error("Hay movimientos con fecha bancaria futura; revisar el corte de datos");
+    const signed = t.type === "income" ? amount : -amount;
+    if (real >= start) r.actual += signed;
+    if (date > today) { r.future += signed; continue; }
+    if (date < start) continue;
+    r.budget += signed;
+    const cat = t.reporting_category, type = t.reporting_type;
+    if (type === "Traspaso") r[signed >= 0 ? "transferIn" : "transferOut"] += signed;
+    else if (cat === "Efectivo") r.cash += signed;
+    else if (type === "Ingreso") r[cat === "Nómina" ? "salary" : "income"] += signed;
+    else if (type === "Gasto" && cat === "Ahorro") r.saving += signed;
+    else if (type === "Gasto" || type === "Devolución") r.expenses += signed;
+    else throw new Error("Clasificación no válida");
+  }
+  r.opening = r.bank - r.actual;
+  r.carry = r.bank - r.budget - r.future;
+  r.economic = r.salary + r.income + r.expenses + r.saving;
+  r.breakdown = r.economic + r.transferIn + r.transferOut + r.cash;
+  r.control = r.budget - r.breakdown;
+  r.available = r.carry + r.breakdown;
+  return r;
+}
+function renderConciliacion(account, period, d) {
+  if (period !== "month") return "";
+  try {
+    const r = conciliarMesActual(dashboardTransactions,dashboardAccounts,account,madridDateString());
+    const fmt = n => euros(n/100);
+    const rows = [["Remanente presupuestario inferido",r.carry],["Nómina asignada",r.salary],["Otros ingresos",r.income],["Traspasos propios recibidos",r.transferIn],["Traspasos propios enviados",r.transferOut],["Gastos habituales netos",r.expenses],["Cuotas MYBOX y otros gastos de ahorro",r.saving],["Efectivo neto",r.cash]];
+    const table = items => `<table class="stats-table"><tbody>${items.map(([l,n])=>`<tr><td>${escapeHTML(l)}</td><td class="${n<0?"stats-negative":""}">${fmt(n)}</td></tr>`).join("")}</tbody></table>`;
+    return `<div class="stats-chart"><h3>Dinero disponible · mes actual</h3>${table(rows)}<div class="stats-kpis" style="margin-top:12px"><div class="stats-kpi"><small>Disponible asignado al mes</small><strong class="${r.available<0?"stats-negative":"stats-positive"}">${fmt(r.available)}</strong></div><div class="stats-kpi"><small>Saldo contable bancario (CLBD)</small><strong>${fmt(r.bank)}</strong></div></div>${table([["Balance económico",r.economic],["Importes asignados a fechas futuras (netos)",r.future],["Saldo inicial bancario inferido",r.opening],["Control del desglose",r.control]])}<p class="stats-note">El remanente y el saldo inicial se reconstruyen a partir del saldo contable guardado y los movimientos importados; no son saldos históricos verificados. El control compara el desglose con los movimientos, no certifica el saldo del banco. No incluye MYBOX como saldo bancario. Si hay dinero asignado a fechas futuras, se excluye del disponible del mes. Datos sujetos a la última sincronización.</p></div>`;
+  } catch(e) { return `<div class="stats-chart"><h3>Dinero disponible · mes actual</h3><p class="stats-note">${escapeHTML(e.message)}</p></div>`; }
+}
+
 function renderStats() {
   const target = document.getElementById("statsContent");
   if (!currentUser || !statsReady) { target.textContent = "Estadísticas no disponibles hasta cargar los movimientos."; return; }
@@ -2209,7 +2255,7 @@ function renderStats() {
   let d;
   try { d = statsCalculate(dashboardTransactions,dashboardAccounts,account,range,myboxState === "ready" ? mybox.payments : []); }
   catch (error) { target.textContent = "No se pueden calcular las estadísticas: " + error.message; return; }
-  if (!d.count) { target.textContent = "No hay movimientos en este periodo y cuenta."; return; }
+  if (!d.count) { target.innerHTML = "<p>No hay movimientos en este periodo y cuenta.</p>" + renderConciliacion(account,period,d); return; }
   const fmt = n => euros(n/100);
   const tone = n => n<0?"stats-negative":n>0?"stats-positive":"";
   const kpi = (label,value,cls="") => `<div class="stats-kpi"><small>${label}</small><strong class="${cls}">${fmt(value)}</strong></div>`;
@@ -2223,6 +2269,7 @@ function renderStats() {
   const maxTrend=Math.max(1,...trend.map(r=>Math.abs(r[4])));
   target.innerHTML=`<p class="stats-note">${d.count} movimientos · ${range?escapeHTML(formatDate(range.from)+" – "+formatDate(range.to)):"Historial importado completo"}. No incluye movimientos archivados. Fechas presupuestarias; el historial completo puede incluir nóminas ya cobradas asignadas al próximo mes.</p>
   <div class="stats-kpis">${kpi("Ingresos (sin traspasos ni efectivo)",d.income,"stats-positive")}${kpi("Gastos netos de devoluciones",d.expenses,"stats-negative")}${kpi("Balance antes de inversión",d.operating,tone(d.operating))}${kpi("Balance tras inversión y ahorro",d.net,tone(d.net))}</div>
+  ${renderConciliacion(account,period,d)}
   ${d.unallocated?`<p class="stats-note">Hay ${fmt(d.unallocated)} de ahorro o cuotas sin desglose confirmado: se restan del balance final, pero no se consideran gasto de consumo ni inversión confirmada.</p>`:""}
   <div class="stats-chart"><h3>Ingresos frente a gastos netos</h3>${bar("Ingresos",d.income,maxFlow,"in")}${bar("Gastos netos",d.expenses,maxFlow,"out")}<p class="stats-note">Devoluciones descontadas: ${fmt(d.refunds)} · Seguro MYBOX incluido cuando se identifica la cuota: ${fmt(d.insurance)}.</p></div>
   <div class="stats-chart"><h3>Gastos por categoría · ranking y distribución</h3>${catRows||"Sin gastos netos por categoría."}<p class="stats-note">Porcentajes sobre la suma de categorías con gasto neto positivo; una categoría negativa indica que las devoluciones superan sus gastos.</p></div>
