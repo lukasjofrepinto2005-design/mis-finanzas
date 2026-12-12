@@ -930,7 +930,6 @@ let dashboardAccounts = [];
 let dashboardTransactions = [];
 let selectedAccountIndex = 0;
 let showAllMovements = false;
-let accountNames = new Map();
 let mybox = null;
 let myboxState = "loading";
 let selectedMybox = false;
@@ -969,7 +968,6 @@ function showLogin(error = "") {
   bankConnected = false;
   dashboardAccounts = [];
   dashboardTransactions = [];
-  accountNames.clear();
   selectedAccountIndex = 0;
   showAllMovements = false;
   document.getElementById("accountSelector").replaceChildren();
@@ -1035,19 +1033,7 @@ function getPeriodRange(period) {
 }
 
 function accountLabel(account, index) {
-  return accountNames.get(account?.account_uid) || `Cuenta ${index + 1}`;
-}
-
-function assignAccountNames(accounts) {
-  // Nombres provisionales según el orden de las dos cuentas ya comprobadas.
-  // Durante la sesión, si cambia el orden se mantienen por UID.
-  // La asignación definitiva se hará en el backend.
-  if (!accountNames.size && accounts.length === 2 &&
-      accounts[0].account_uid && accounts[1].account_uid &&
-      accounts[0].account_uid !== accounts[1].account_uid) {
-    accountNames.set(accounts[0].account_uid, "Principal");
-    accountNames.set(accounts[1].account_uid, "Ahorros");
-  }
+  return account?.account_name || `Cuenta ${index + 1}`;
 }
 
 function accountBalanceEUR(account) {
@@ -1064,7 +1050,7 @@ function renderBankTotal() {
   const total = document.getElementById("bankTotal");
   const label = document.getElementById("bankTotalLabel");
   const note = document.getElementById("bankTotalNote");
-  const unique = new Set(dashboardAccounts.map(a => a.account_uid));
+  const unique = new Set(dashboardAccounts.map(a => a.account_key));
   const bankValid = values.length && !values.some(v => v === null) &&
     unique.size === values.length && !unique.has(undefined) && !unique.has(null) && !unique.has("");
   const bankCents = bankValid ? values.reduce((sum, v) => sum + Math.round(v * 100), 0) : null;
@@ -1232,10 +1218,11 @@ function getSelectedAccountTransactions() {
 
   if (!account) return [];
 
-  const uid = account.account_uid;
+  const key = account.account_key;
+  if (!key) return [];
 
   return dashboardTransactions.filter(t =>
-    String(t.external_id || "").startsWith(uid + ":")
+    String(t.external_id || "").startsWith(key + ":")
   );
 }
 
@@ -1249,12 +1236,7 @@ async function loadTransactions(user, conservarSeleccion = false) {
   const box = document.getElementById("movementBox");
 
   const { data: connections, error: connectionError } = await client
-    .from("bank_connections")
-    .select("id,status,account_balances")
-    .eq("user_id", user.id)
-    .eq("status", "connected")
-    .order("created_at", { ascending: false })
-    .limit(1);
+    .rpc("obtener_cuentas_panel");
 
   if (!valid()) return false;
 
@@ -1272,6 +1254,15 @@ async function loadTransactions(user, conservarSeleccion = false) {
   const connection = connections[0];
 
   const nextAccounts = Array.isArray(connection.account_balances) ? connection.account_balances : [];
+  if (nextAccounts.length !== 2 ||
+      new Set(nextAccounts.map(a => a.account_key)).size !== 2 ||
+      new Set(nextAccounts.map(a => a.account_uid)).size !== 2 ||
+      !nextAccounts.every(a => typeof a.account_key === "string" && a.account_key &&
+        typeof a.account_uid === "string" && a.account_uid && Array.isArray(a.balances)) ||
+      nextAccounts[0].account_name !== "Principal" || nextAccounts[1].account_name !== "Ahorros") {
+    box.textContent = "No se pudieron verificar las identidades bancarias.";
+    return false;
+  }
 
   // Carga paginada: no truncar el historial en 500 movimientos.
   const transactions = [];
@@ -1295,11 +1286,10 @@ async function loadTransactions(user, conservarSeleccion = false) {
   }
 
   if (!valid()) return false;
-  const previousUid = conservarSeleccion ? getSelectedAccount()?.account_uid : null;
+  const previousKey = conservarSeleccion ? getSelectedAccount()?.account_key : null;
   const previousShowAll = showAllMovements;
   dashboardAccounts = nextAccounts;
   dashboardTransactions = transactions;
-  assignAccountNames(dashboardAccounts);
   renderBankTotal();
 
   if (!dashboardAccounts.length) {
@@ -1313,8 +1303,8 @@ async function loadTransactions(user, conservarSeleccion = false) {
     return false;
   }
 
-  const previousIndex = previousUid
-    ? dashboardAccounts.findIndex(account => account.account_uid === previousUid)
+  const previousIndex = previousKey
+    ? dashboardAccounts.findIndex(account => account.account_key === previousKey)
     : -1;
 
   selectedAccountIndex = previousIndex >= 0 ? previousIndex : 0;
@@ -1874,6 +1864,8 @@ async function loadBankStatus(user) {
     .from("bank_connections")
     .select("id,status,bank_name")
     .eq("user_id", user.id)
+    .eq("bank_name", "imagin")
+    .eq("status", "connected")
     .order("created_at", { ascending: false })
     .limit(1);
 
