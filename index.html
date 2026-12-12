@@ -770,7 +770,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
 
   <section id="statsPanel" class="stats-panel" aria-labelledby="statsTitle">
     <h2 id="statsTitle">Estadísticas y gráficos</h2>
-    <p class="info">Clasificación central de Mis Finanzas · movimientos contabilizados</p>
+    <p class="info">Presupuesto mensual · nóminas cobradas desde el día 25 asignadas al mes siguiente. El historial conserva la fecha bancaria.</p>
     <div class="stats-filters">
       <label>Cuenta<select id="statsAccount"><option value="Principal">Principal</option><option value="Ahorros">Ahorros</option><option value="all">Todas las cuentas</option></select></label>
       <label>Periodo<select id="statsPeriod"><option value="month">Este mes</option><option value="3months">Últimos 3 meses</option><option value="6months">Últimos 6 meses</option><option value="year">Este año</option><option value="all">Historial completo</option></select></label>
@@ -1315,7 +1315,7 @@ async function loadTransactions(user, conservarSeleccion = false) {
   for (let offset = 0; ; offset += pageSize) {
     const { data: page, error } = await client
       .from("transactions")
-      .select("external_id,transaction_date,description,merchant,amount,currency,category,type,reporting_category,reporting_type")
+      .select("external_id,transaction_date,description,merchant,amount,currency,category,type,reporting_category,reporting_type,reporting_date")
       .eq("user_id", user.id)
       .eq("bank_connection_id", connection.id)
       .order("transaction_date", { ascending: false })
@@ -2160,10 +2160,10 @@ function statsCalculate(transactions, accounts, account, range, payments) {
   for (const t of transactions) {
     const id = String(t.external_id || "");
     const name = keys.get(id.split(":")[0]);
-    const date = statsDate(t.transaction_date);
+    const date = t.reporting_date;
     const amount = moneyCents(t.amount);
     const type = t.reporting_type, category = t.reporting_category;
-    if (!name || !date || amount === null || amount < 0 || t.currency !== "EUR" || !id.includes(":") || seen.has(id) || !category || !["Gasto","Ingreso","Traspaso","Devolución"].includes(type) || !["income","expense"].includes(t.type) || (type === "Gasto" && t.type !== "expense") || (["Ingreso","Devolución"].includes(type) && t.type !== "income")) throw new Error("Hay movimientos sin clasificación válida o con datos incoherentes.");
+    if (!name || typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || amount === null || amount < 0 || t.currency !== "EUR" || !id.includes(":") || seen.has(id) || !category || !["Gasto","Ingreso","Traspaso","Devolución"].includes(type) || !["income","expense"].includes(t.type) || (type === "Gasto" && t.type !== "expense") || (["Ingreso","Devolución"].includes(type) && t.type !== "income")) throw new Error("Hay movimientos sin clasificación válida o con datos incoherentes.");
     seen.add(id);
     if (account !== "all" && name !== account) continue;
     if (range && (date < range.from || date > range.to)) continue;
@@ -2221,7 +2221,7 @@ function renderStats() {
   let cumulative=0;
   const trend = d.months.map(([month,m])=>{const net=m.income-m.expense-m.investment-m.unallocated; cumulative+=net; return [month,m.income,m.expense,net,cumulative];});
   const maxTrend=Math.max(1,...trend.map(r=>Math.abs(r[4])));
-  target.innerHTML=`<p class="stats-note">${d.count} movimientos · ${range?escapeHTML(formatDate(range.from)+" – "+formatDate(range.to)):"Historial importado completo"}. No incluye movimientos archivados.</p>
+  target.innerHTML=`<p class="stats-note">${d.count} movimientos · ${range?escapeHTML(formatDate(range.from)+" – "+formatDate(range.to)):"Historial importado completo"}. No incluye movimientos archivados. Fechas presupuestarias; el historial completo puede incluir nóminas ya cobradas asignadas al próximo mes.</p>
   <div class="stats-kpis">${kpi("Ingresos (sin traspasos ni efectivo)",d.income,"stats-positive")}${kpi("Gastos netos de devoluciones",d.expenses,"stats-negative")}${kpi("Balance antes de inversión",d.operating,tone(d.operating))}${kpi("Balance tras inversión y ahorro",d.net,tone(d.net))}</div>
   ${d.unallocated?`<p class="stats-note">Hay ${fmt(d.unallocated)} de ahorro o cuotas sin desglose confirmado: se restan del balance final, pero no se consideran gasto de consumo ni inversión confirmada.</p>`:""}
   <div class="stats-chart"><h3>Ingresos frente a gastos netos</h3>${bar("Ingresos",d.income,maxFlow,"in")}${bar("Gastos netos",d.expenses,maxFlow,"out")}<p class="stats-note">Devoluciones descontadas: ${fmt(d.refunds)} · Seguro MYBOX incluido cuando se identifica la cuota: ${fmt(d.insurance)}.</p></div>
