@@ -630,6 +630,25 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
 .mybox-history .history-scroll{overflow-x:auto}
 .mybox-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:600px){.mybox-card{padding:15px}.mybox-row{font-size:13px}.mybox-history th,.mybox-history td{font-size:11px}}
+
+/* Estadísticas · sin dependencias externas */
+.stats-panel{border-top:1px solid #263244;margin-top:24px;padding-top:22px}
+.stats-panel h2{font-size:19px;margin:0 0 6px}
+.stats-filters{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+.stats-filters select{display:block;width:100%;margin-top:7px;background:#111c2e;color:#eef4ff;border:1px solid #263244;border-radius:8px;padding:10px;font:inherit;font-size:13px}
+.stats-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.stats-kpi{background:#111c2e;border:1px solid #263244;border-radius:10px;padding:13px;min-width:0}
+.stats-kpi small{display:block;color:#a9bddb;font-size:12px;line-height:1.4;margin-bottom:8px}
+.stats-kpi strong{font-size:21px;overflow-wrap:anywhere;display:block;font-variant-numeric:tabular-nums}
+.stats-chart{border:1px solid #263244;border-radius:10px;padding:14px;margin:12px 0}
+.stats-chart h3{margin:0 0 12px;font-size:14px;color:#eef4ff;font-weight:600}
+.stats-bar-row{margin:11px 0}.stats-bar-label{display:flex;justify-content:space-between;gap:10px;font-size:12px;overflow-wrap:anywhere}
+.stats-track{height:8px;background:#263244;border-radius:6px;overflow:hidden;margin-top:6px}
+.stats-bar{height:100%;display:block;border-radius:6px;background:#60a5fa}.stats-bar.in{background:#4ade80}.stats-bar.out{background:#f87171}
+.stats-table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}.stats-table td,.stats-table th{text-align:right;padding:9px 3px;border-bottom:1px solid #263244}.stats-table th:first-child,.stats-table td:first-child{text-align:left}.stats-table th{color:#94a3b8;font-weight:normal}
+.stats-note{color:#94a3b8;font-size:12px;line-height:1.55}.stats-positive{color:#4ade80}.stats-negative{color:#f87171}
+@media(max-width:600px){.stats-kpi strong{font-size:19px}.stats-kpi{padding:10px}.stats-chart{padding:11px}}
+
 </style>
 </head>
 
@@ -747,6 +766,17 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
 
     <p id="bankMessage"></p>
   </div>
+
+
+  <section id="statsPanel" class="stats-panel" aria-labelledby="statsTitle">
+    <h2 id="statsTitle">Estadísticas y gráficos</h2>
+    <p class="info">Clasificación central de Mis Finanzas · movimientos contabilizados</p>
+    <div class="stats-filters">
+      <label>Cuenta<select id="statsAccount"><option value="Principal">Principal</option><option value="Ahorros">Ahorros</option><option value="all">Todas las cuentas</option></select></label>
+      <label>Periodo<select id="statsPeriod"><option value="month">Este mes</option><option value="3months">Últimos 3 meses</option><option value="6months">Últimos 6 meses</option><option value="year">Este año</option><option value="all">Historial completo</option></select></label>
+    </div>
+    <div id="statsContent" aria-live="polite" class="info">Consultando datos…</div>
+  </section>
 
   <div class="section card">
     <h3>Sincronización con Google Sheets</h3>
@@ -1244,6 +1274,8 @@ function getSelectedAccountTransactions() {
 async function loadTransactions(user, conservarSeleccion = false) {
 
   const version = ++bankLoadVersion;
+  statsReady = false;
+  renderStats();
   const valid = () => currentUser?.id === user.id && version === bankLoadVersion;
 
   const box = document.getElementById("movementBox");
@@ -1303,6 +1335,7 @@ async function loadTransactions(user, conservarSeleccion = false) {
   const previousShowAll = showAllMovements;
   dashboardAccounts = nextAccounts;
   dashboardTransactions = transactions;
+  statsReady = true;
   renderBankTotal();
 
   if (!dashboardAccounts.length) {
@@ -1330,6 +1363,7 @@ async function loadTransactions(user, conservarSeleccion = false) {
 /* SELECTOR PRINCIPAL */
 
 function renderAccountDashboard() {
+  renderStats();
 
   const selector = document.getElementById("accountSelector");
 
@@ -2110,6 +2144,93 @@ async function refreshStoredData() {
   finally { passiveRefreshing = false; updateRefreshButton(); }
 }
 setInterval(() => { refreshStoredData().catch(() => console.error("No se pudieron recargar los datos guardados")); }, 5 * 60 * 1000);
+
+
+/* Estadísticas: cálculo en céntimos sobre las mismas filas que el panel. */
+let statsReady = false;
+function statsDate(value) {
+  const d = new Date(value);
+  return value && Number.isFinite(d.getTime()) ? madridDateString(d) : "";
+}
+function statsCalculate(transactions, accounts, account, range, payments) {
+  const keys = new Map(accounts.map(a => [a.account_key, a.account_name]));
+  const totals = { income:0, gross:0, refunds:0, insurance:0, investment:0, unallocated:0, cashIn:0, cashOut:0, transfersIn:0, transfersOut:0, count:0 };
+  const cats = new Map(), months = new Map(), seen = new Set();
+  const rows = [];
+  for (const t of transactions) {
+    const id = String(t.external_id || "");
+    const name = keys.get(id.split(":")[0]);
+    const date = statsDate(t.transaction_date);
+    const amount = moneyCents(t.amount);
+    const type = t.reporting_type, category = t.reporting_category;
+    if (!name || !date || amount === null || amount < 0 || t.currency !== "EUR" || !id.includes(":") || seen.has(id) || !category || !["Gasto","Ingreso","Traspaso","Devolución"].includes(type) || !["income","expense"].includes(t.type) || (type === "Gasto" && t.type !== "expense") || (["Ingreso","Devolución"].includes(type) && t.type !== "income")) throw new Error("Hay movimientos sin clasificación válida o con datos incoherentes.");
+    seen.add(id);
+    if (account !== "all" && name !== account) continue;
+    if (range && (date < range.from || date > range.to)) continue;
+    rows.push({t,name,date,amount,type,category});
+  }
+  const monthFor = date => {
+    const key = date.slice(0,7);
+    if (!months.has(key)) months.set(key,{income:0,expense:0,investment:0,unallocated:0});
+    return months.get(key);
+  };
+  const addCat = (name, cents) => cats.set(name,(cats.get(name)||0)+cents);
+  const isMybox = r => r.type === "Gasto" && r.category === "Ahorro" && String(r.t.description||"").trim().toUpperCase() === "RECIBO UNICO MYBOX";
+  for (const r of rows) {
+    const {t,date,amount,type,category} = r;
+    const month = monthFor(date);
+    totals.count++;
+    if (type === "Traspaso") { totals[t.type === "income" ? "transfersIn" : "transfersOut"] += amount; continue; }
+    if (category === "Efectivo") { totals[t.type === "income" ? "cashIn" : "cashOut"] += amount; continue; }
+    if (type === "Ingreso") { totals.income += amount; month.income += amount; continue; }
+    if (type === "Devolución") { totals.refunds += amount; month.expense -= amount; addCat(category,-amount); continue; }
+    if (category === "Ahorro") {
+      const candidates = isMybox(r) ? payments.filter(p => p.paid_on === date && moneyCents(p.amount) === amount) : [];
+      const matchingRows = rows.filter(x => isMybox(x) && x.date === date && x.amount === amount);
+      if (candidates.length === 1 && matchingRows.length === 1) {
+        const p = candidates[0], inv = moneyCents(p.investment), ins = moneyCents(p.insurance);
+        if (inv !== null && ins !== null && inv >= 0 && ins >= 0 && inv+ins === amount) {
+          totals.investment += inv; totals.insurance += ins; month.investment += inv; month.expense += ins; addCat("Seguro MYBOX",ins); continue;
+        }
+      }
+      totals.unallocated += amount; month.unallocated += amount; continue;
+    }
+    totals.gross += amount; month.expense += amount; addCat(category,amount);
+  }
+  const expenses = totals.gross + totals.insurance - totals.refunds;
+  return { ...totals, expenses, operating:totals.income-expenses, net:totals.income-expenses-totals.investment-totals.unallocated, categories:[...cats].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])), months:[...months].sort((a,b)=>a[0].localeCompare(b[0])) };
+}
+function renderStats() {
+  const target = document.getElementById("statsContent");
+  if (!currentUser || !statsReady) { target.textContent = "Estadísticas no disponibles hasta cargar los movimientos."; return; }
+  const account = document.getElementById("statsAccount").value;
+  const period = document.getElementById("statsPeriod").value;
+  const range = getPeriodRange(period);
+  let d;
+  try { d = statsCalculate(dashboardTransactions,dashboardAccounts,account,range,myboxState === "ready" ? mybox.payments : []); }
+  catch (error) { target.textContent = "No se pueden calcular las estadísticas: " + error.message; return; }
+  if (!d.count) { target.textContent = "No hay movimientos en este periodo y cuenta."; return; }
+  const fmt = n => euros(n/100);
+  const tone = n => n<0?"stats-negative":n>0?"stats-positive":"";
+  const kpi = (label,value,cls="") => `<div class="stats-kpi"><small>${label}</small><strong class="${cls}">${fmt(value)}</strong></div>`;
+  const bar = (label,value,max,cls="",suffix="") => `<div class="stats-bar-row"><div class="stats-bar-label"><span>${escapeHTML(label)}</span><strong>${fmt(value)}${suffix}</strong></div><div class="stats-track"><span class="stats-bar ${cls}" style="width:${Math.min(100,Math.abs(value)/Math.max(1,max)*100)}%"></span></div></div>`;
+  const maxFlow = Math.max(1,d.income,Math.abs(d.expenses));
+  const positive = d.categories.reduce((sum,[,n])=>sum+Math.max(0,n),0);
+  const maxCat = Math.max(1,...d.categories.map(([,n])=>Math.abs(n)));
+  const catRows = d.categories.filter(([,n])=>n!==0).map(([name,n])=>bar(name,n,maxCat,n<0?"in":"",n>0&&positive?` · ${(n/positive*100).toLocaleString("es-ES",{maximumFractionDigits:1})}%`:"" )).join("");
+  let cumulative=0;
+  const trend = d.months.map(([month,m])=>{const net=m.income-m.expense-m.investment-m.unallocated; cumulative+=net; return [month,m.income,m.expense,net,cumulative];});
+  const maxTrend=Math.max(1,...trend.map(r=>Math.abs(r[4])));
+  target.innerHTML=`<p class="stats-note">${d.count} movimientos · ${range?escapeHTML(formatDate(range.from)+" – "+formatDate(range.to)):"Historial importado completo"}. No incluye movimientos archivados.</p>
+  <div class="stats-kpis">${kpi("Ingresos (sin traspasos ni efectivo)",d.income,"stats-positive")}${kpi("Gastos netos de devoluciones",d.expenses,"stats-negative")}${kpi("Balance antes de inversión",d.operating,tone(d.operating))}${kpi("Balance tras inversión y ahorro",d.net,tone(d.net))}</div>
+  ${d.unallocated?`<p class="stats-note">Hay ${fmt(d.unallocated)} de ahorro o cuotas sin desglose confirmado: se restan del balance final, pero no se consideran gasto de consumo ni inversión confirmada.</p>`:""}
+  <div class="stats-chart"><h3>Ingresos frente a gastos netos</h3>${bar("Ingresos",d.income,maxFlow,"in")}${bar("Gastos netos",d.expenses,maxFlow,"out")}<p class="stats-note">Devoluciones descontadas: ${fmt(d.refunds)} · Seguro MYBOX incluido cuando se identifica la cuota: ${fmt(d.insurance)}.</p></div>
+  <div class="stats-chart"><h3>Gastos por categoría · ranking y distribución</h3>${catRows||"Sin gastos netos por categoría."}<p class="stats-note">Porcentajes sobre la suma de categorías con gasto neto positivo; una categoría negativa indica que las devoluciones superan sus gastos.</p></div>
+  <div class="stats-chart"><h3>Evolución del balance acumulado del periodo</h3>${trend.map(r=>bar(r[0],r[4],maxTrend,r[4]<0?"out":"in")).join("")}<p class="stats-note">Suma acumulada de ingresos menos gastos netos e inversión/ahorro; no es el saldo histórico real del banco. Solo meses con movimientos importados.</p><details><summary>Ver desglose mensual</summary><table class="stats-table"><thead><tr><th>Mes</th><th>Ingresos</th><th>Gastos netos</th><th>Balance final</th></tr></thead><tbody>${trend.map(r=>`<tr><td>${r[0]}</td><td>${fmt(r[1])}</td><td>${fmt(r[2])}</td><td class="${tone(r[3])}">${fmt(r[3])}</td></tr>`).join("")}</tbody></table></details></div>
+  <div class="stats-chart"><h3>Ahorro, efectivo y traspasos</h3><table class="stats-table"><tbody>${[["Inversión MYBOX identificada",d.investment],["Ahorro sin desglose",d.unallocated],["Ingresos de efectivo",d.cashIn],["Retiradas de efectivo",d.cashOut],["Traspasos recibidos",d.transfersIn],["Traspasos enviados",d.transfersOut]].map(([label,n])=>`<tr><td>${label}</td><td>${fmt(n)}</td></tr>`).join("")}</tbody></table><p class="stats-note">Efectivo y traspasos se muestran aparte: no se cuentan como consumo ni renta. Los saldos reales siguen en el panel superior.</p></div>`;
+}
+document.getElementById("statsAccount").addEventListener("change",renderStats);
+document.getElementById("statsPeriod").addEventListener("change",renderStats);
 
 /* CONTROL DE AUTENTICACIÓN */
 
