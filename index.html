@@ -660,6 +660,18 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
 #passwordAction .password-tools button:focus-visible{outline:2px solid #93c5fd;outline-offset:3px}
 #passwordGeneratorMessage{margin:0 0 14px;min-height:0}
 #passwordGeneratorMessage:empty{display:none}
+/* Seguridad de la cuenta */
+#securityPanel{margin:18px 0 24px;text-align:left}
+#securityPanel h2{margin:0 0 12px;font-size:20px}
+#securityPanel h3{margin:20px 0 8px;font-size:15px}
+#securityPanel button,#passkeyLogin,#toggleLoginPassword{margin-top:8px;white-space:normal}
+#securityPanel .key-item{border:1px solid #263244;border-radius:10px;padding:12px;margin:9px 0;overflow-wrap:anywhere}
+#securityPanel .key-actions{display:flex;flex-wrap:wrap;gap:8px}
+#securityPanel .key-actions button{flex:1;min-width:100px}
+#securityPanel .key-item strong{display:block;color:#e3efff}
+#passwordAction .save-notice{display:flex;align-items:flex-start;gap:9px;font-size:13px;margin:12px 0;color:#a9bddb}
+#passwordAction .save-notice input{width:auto;margin:3px 0 0;flex:none}
+#passwordAction .password-tools button{display:block;visibility:visible}
 </style>
 </head>
 
@@ -670,6 +682,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
 
   <div id="userbar" class="userbar hidden">
     <span id="useremail" class="info"></span>
+    <button type="button" id="securityToggle" aria-expanded="false" aria-controls="securityPanel">Mi cuenta</button>
     <button id="logout">Cerrar sesión</button>
   </div>
 </header>
@@ -685,11 +698,13 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
     <label for="password">Contraseña</label>
     <input id="password" type="password" autocomplete="current-password" required>
 
+    <button type="button" id="toggleLoginPassword" class="more-button" aria-pressed="false" aria-controls="password">Mostrar contraseña</button>
     <button id="loginButton" type="submit" style="width:100%">
       Entrar
     </button>
   </form>
 
+  <button type="button" id="passkeyLogin" class="more-button">Entrar con llave de acceso</button>
   <p id="message" role="status" aria-live="polite"></p>
   <button type="button" id="forgotToggle" class="more-button">¿Has olvidado tu contraseña?</button>
   <form id="forgotForm" class="hidden" style="margin-top:20px">
@@ -705,6 +720,8 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
   <h1 id="passwordActionTitle">Configurar contraseña</h1>
   <p class="sub" id="passwordActionInfo">Comprobando el enlace seguro…</p>
   <form id="passwordActionForm" class="hidden">
+    <label for="passwordAccountEmail">Correo de la cuenta</label>
+    <input id="passwordAccountEmail" type="email" autocomplete="username" readonly>
     <label for="newPassword">Nueva contraseña (mínimo 16 caracteres)</label>
     <input id="newPassword" type="password" autocomplete="new-password" minlength="16" required>
     <label for="confirmPassword">Repite la contraseña</label>
@@ -714,6 +731,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
       <button type="button" id="togglePasswordVisibility" aria-pressed="false" aria-controls="newPassword confirmPassword">Mostrar contraseña</button>
     </div>
     <p id="passwordGeneratorMessage" class="info" role="status" aria-live="polite"></p>
+    <label class="save-notice" for="passwordSaved"><input id="passwordSaved" type="checkbox" required><span>He guardado la nueva contraseña de forma segura o podré recordarla. Mis Finanzas no podrá mostrarla después.</span></label>
     <button id="passwordActionSubmit" type="submit" style="width:100%">Guardar contraseña</button>
   </form>
   <p id="passwordActionMessage" class="info" role="status" aria-live="polite"></p>
@@ -726,6 +744,22 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
   <p class="sub">Consulta y controla tus cuentas bancarias.</p>
 
   <p id="welcome" class="info"></p>
+  <section id="securityPanel" class="card hidden" aria-labelledby="securityTitle">
+    <h2 id="securityTitle">Mi cuenta y seguridad</h2>
+    <p id="securityEmail" class="info"></p>
+    <h3>Llaves de acceso (Passkeys)</h3>
+    <p class="info">Registra una llave en un dispositivo de confianza. Mantén una contraseña de respaldo y protege tu correo electrónico.</p>
+    <button type="button" id="passkeyRegister">Registrar llave de acceso</button>
+    <button type="button" id="passkeyRefresh" class="more-button">Actualizar lista de llaves</button>
+    <div id="passkeyList"></div>
+    <p id="passkeyStatus" class="info" role="status" aria-live="polite"></p>
+    <h3>Contraseña</h3>
+    <p class="info">Por seguridad, no se puede recuperar la contraseña original. Puedes crear una nueva mediante un enlace enviado a tu correo confirmado.</p>
+    <button type="button" id="securityRecovery" class="more-button">Enviar enlace de cambio de contraseña</button>
+    <p id="securityRecoveryStatus" class="info" role="status" aria-live="polite"></p>
+    <p class="info">Para consultar una contraseña guardada, abre el gestor de contraseñas de tu dispositivo y verifica tu identidad allí.</p>
+    <button type="button" id="securityClose" class="more-button">Cerrar seguridad</button>
+  </section>
 
   <section class="bank-overview" aria-label="Resumen de saldos bancarios">
     <div id="bankTotalLabel" class="balance-label">PATRIMONIO TOTAL ESTIMADO</div>
@@ -967,7 +1001,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
   Mis Finanzas · Gestión personal de gastos e ingresos
 </footer>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0"></script>
 
 <script>
 const SUPABASE_URL = "https://loskjacckkmpipprqbyf.supabase.co";
@@ -1008,7 +1042,7 @@ const client = window.supabase.createClient(
     autoRefreshToken: false,
     detectSessionInUrl: false,
     storageKey: "mf-password-action-temporary"
-  }} : { auth: { flowType: "implicit" } }
+  }} : { auth: { flowType: "implicit", experimental: { passkey: true } } }
 );
 
 const loginSection = document.getElementById("login");
@@ -1053,6 +1087,7 @@ function showLogin(error = "") {
   closeSearchScreen();
   message.textContent = error;
   currentUser = null;
+  resetSecurityPanel();
   resetSheetPreview();
   myboxLoadVersion++;
   bankLoadVersion++;
@@ -1081,6 +1116,7 @@ function showLogin(error = "") {
   document.getElementById("searchBalance").textContent = "— €";
   document.getElementById("accountName").textContent = "Selecciona una cuenta";
   document.getElementById("password").value = "";
+  setLoginPasswordVisibility(false);
   document.getElementById("refreshMessage").textContent = "";
   updateRefreshButton();
 }
@@ -2057,11 +2093,12 @@ document.getElementById("loginForm").addEventListener(
   async event => {
 
     event.preventDefault();
-    if (passwordAction) return;
+    if (passwordAction || passkeyLoginBusy) return;
 
     const button = document.getElementById("loginButton");
 
     button.disabled = true;
+    document.getElementById("passkeyLogin").disabled = true;
     button.textContent = "Entrando...";
     message.textContent = "";
 
@@ -2071,6 +2108,7 @@ document.getElementById("loginForm").addEventListener(
     });
 
     button.disabled = false;
+    document.getElementById("passkeyLogin").disabled = false;
     button.textContent = "Entrar";
 
     if (error) {
@@ -2080,6 +2118,8 @@ document.getElementById("loginForm").addEventListener(
       return;
     }
 
+    document.getElementById("password").value = "";
+    setLoginPasswordVisibility(false);
     await showDashboard(data.user);
   }
 );
@@ -2511,6 +2551,7 @@ document.getElementById("generatePassword").addEventListener("click", () => {
   try {
     const suggested = generateSecurePassword();
     setPasswordVisibility(false);
+    document.getElementById("passwordSaved").checked = false;
     newPasswordInput.value = suggested;
     confirmPasswordInput.value = suggested;
     passwordMessage.textContent = "";
@@ -2524,7 +2565,7 @@ visibilityButton.addEventListener("click", () => {
   setPasswordVisibility(newPasswordInput.type === "password");
 });
 for (const field of [newPasswordInput, confirmPasswordInput]) {
-  field.addEventListener("input", () => { generatorMessage.textContent = ""; });
+  field.addEventListener("input", () => { generatorMessage.textContent = ""; document.getElementById("passwordSaved").checked = false; });
 }
 async function initializePasswordAction() {
   if (!passwordAction) return;
@@ -2537,6 +2578,7 @@ async function initializePasswordAction() {
     const { data: verified, error: verifyError } = await client.auth.getUser();
     if (verifyError || !verified.user || verified.user.id !== data.session.user.id) throw new Error("invalid_user");
     passwordActionUser = verified.user.id;
+    document.getElementById("passwordAccountEmail").value = verified.user.email || "";
     info.textContent = "Introduce una contraseña nueva y única para Mis Finanzas.";
     passwordForm.classList.remove("hidden");
   } catch {
@@ -2556,6 +2598,7 @@ passwordForm.addEventListener("submit", async e => {
     passwordMessage.textContent = "Las contraseñas deben coincidir y tener al menos 16 caracteres.";
     return;
   }
+  if (!document.getElementById("passwordSaved").checked) return;
   const button = document.getElementById("passwordActionSubmit");
   passwordActionBusy = true;
   button.disabled = true;
@@ -2572,6 +2615,8 @@ passwordForm.addEventListener("submit", async e => {
     passwordActionUser = null;
     a.value = "";
     b.value = "";
+    document.getElementById("passwordAccountEmail").value = "";
+    document.getElementById("passwordSaved").checked = false;
     setPasswordVisibility(false);
     generatorMessage.textContent = "";
     passwordForm.classList.add("hidden");
@@ -2591,6 +2636,146 @@ document.getElementById("passwordActionBack").addEventListener("click", async ()
   if (passwordActionUser) { try { await client.auth.signOut({scope: "local"}); } catch {} }
   window.location.replace(AUTH_RETURN_URL);
 });
+
+/* PASSKEYS Y SEGURIDAD DE LA CUENTA */
+let passkeyLoginBusy = false;
+let securityBusy = false;
+let securityVersion = 0;
+const sec = id => document.getElementById(id);
+function setLoginPasswordVisibility(visible) {
+  sec("password").type = visible ? "text" : "password";
+  sec("toggleLoginPassword").textContent = visible ? "Ocultar contraseña" : "Mostrar contraseña";
+  sec("toggleLoginPassword").setAttribute("aria-pressed", String(visible));
+}
+sec("toggleLoginPassword").addEventListener("click", () => setLoginPasswordVisibility(sec("password").type === "password"));
+function passkeysSupported() {
+  return window.isSecureContext && typeof window.PublicKeyCredential === "function" && typeof client.auth.signInWithPasskey === "function";
+}
+function passkeyError(error) {
+  const code = error?.code || error?.name;
+  if (code === "passkey_disabled") return "Las llaves de acceso no están habilitadas en el servidor.";
+  if (code === "webauthn_credential_exists") return "Esta llave ya está registrada.";
+  if (code === "webauthn_credential_not_found") return "No se reconoce la llave. Entra con contraseña y registra una llave.";
+  return "No se pudo completar la operación. Puede haberse cancelado o no ser compatible con este dispositivo.";
+}
+sec("passkeyLogin").addEventListener("click", async () => {
+  if (passwordAction || passkeyLoginBusy || sec("loginButton").disabled || currentUser) return;
+  if (!passkeysSupported()) { message.textContent = "Este navegador no admite llaves de acceso. Usa la contraseña."; return; }
+  passkeyLoginBusy = true;
+  sec("passkeyLogin").disabled = sec("loginButton").disabled = true;
+  message.textContent = "Esperando verificación del dispositivo…";
+  try {
+    const { data, error } = await client.auth.signInWithPasskey();
+    if (error || !data?.user || !data?.session) { message.textContent = passkeyError(error); return; }
+    sec("password").value = "";
+    setLoginPasswordVisibility(false);
+    message.textContent = "";
+    await showDashboard(data.user);
+  } catch (error) { message.textContent = passkeyError(error); }
+  finally { passkeyLoginBusy = false; sec("passkeyLogin").disabled = sec("loginButton").disabled = false; }
+});
+function resetSecurityPanel() {
+  securityVersion++;
+  sec("securityPanel").classList.add("hidden");
+  sec("securityToggle").setAttribute("aria-expanded", "false");
+  for (const id of ["securityEmail", "passkeyStatus", "securityRecoveryStatus"]) sec(id).textContent = "";
+  sec("passkeyList").replaceChildren();
+}
+function securityActive(version, uid) {
+  return !passwordAction && currentUser?.id === uid && version === securityVersion && !sec("securityPanel").classList.contains("hidden");
+}
+async function securityUser(uid) {
+  const { data, error } = await client.auth.getUser();
+  if (error || !data?.user || data.user.id !== uid || currentUser?.id !== uid) throw new Error("invalid_session");
+  return data.user;
+}
+function setSecurityBusy(value) {
+  securityBusy = value;
+  for (const id of ["passkeyRegister", "passkeyRefresh", "securityRecovery"]) sec(id).disabled = value;
+  sec("passkeyList").querySelectorAll("button").forEach(button => button.disabled = value);
+}
+async function securityOperation(action, statusId = "passkeyStatus") {
+  if (passwordAction || !currentUser || securityBusy || sec("securityPanel").classList.contains("hidden")) return;
+  const uid = currentUser.id, version = securityVersion;
+  const active = () => securityActive(version, uid);
+  const status = text => { if (active()) sec(statusId).textContent = text; };
+  setSecurityBusy(true);
+  try {
+    const user = await securityUser(uid);
+    if (active()) await action(user, active, status);
+  } catch (error) { status(statusId === "passkeyStatus" ? passkeyError(error) : "No se pudo enviar el enlace. Comprueba tu sesión e inténtalo más tarde."); }
+  finally { setSecurityBusy(false); }
+}
+async function renderPasskeys(active, status) {
+  if (!client.auth.passkey || typeof client.auth.passkey.list !== "function") { status("La gestión de llaves no está disponible en esta versión."); return; }
+  const { data, error } = await client.auth.passkey.list();
+  if (error) throw error;
+  if (!active()) return;
+  if (!Array.isArray(data)) { status("No se pudo interpretar la lista de llaves."); return; }
+  const target = sec("passkeyList");
+  target.replaceChildren();
+  for (const key of data) {
+    if (typeof key?.id !== "string") continue;
+    const row = document.createElement("div"); row.className = "key-item";
+    const name = document.createElement("strong"); name.textContent = key.friendly_name || "Llave de acceso";
+    const dates = document.createElement("p"); dates.className = "info";
+    const fmt = date => { const d = new Date(date); return date && Number.isFinite(d.getTime()) ? d.toLocaleString("es-ES") : "Sin información"; };
+    dates.textContent = "Registrada: " + fmt(key.created_at) + " · Último uso: " + fmt(key.last_used_at);
+    const actions = document.createElement("div"); actions.className = "key-actions";
+    const rename = document.createElement("button"); rename.type = "button"; rename.className = "more-button"; rename.textContent = "Renombrar"; rename.disabled = securityBusy;
+    rename.addEventListener("click", () => {
+      const friendlyName = window.prompt("Nuevo nombre de la llave", key.friendly_name || "");
+      if (friendlyName === null || !friendlyName.trim() || friendlyName.trim().length > 120) return;
+      securityOperation(async (_, isActive, say) => {
+        const { error } = await client.auth.passkey.update({passkeyId:key.id, friendlyName:friendlyName.trim()});
+        if (error) throw error;
+        await renderPasskeys(isActive, say);
+        say("Nombre actualizado.");
+      });
+    });
+    const remove = document.createElement("button"); remove.type = "button"; remove.className = "more-button"; remove.textContent = "Revocar"; remove.disabled = securityBusy;
+    remove.addEventListener("click", () => {
+      if (!window.confirm("¿Revocar esta llave? Asegúrate de conservar otro método de acceso. La llave dejará de permitir el inicio de sesión.")) return;
+      securityOperation(async (_, isActive, say) => {
+        const { error } = await client.auth.passkey.delete({passkeyId:key.id});
+        if (error) throw error;
+        await renderPasskeys(isActive, say);
+        say("Llave revocada.");
+      });
+    });
+    actions.append(rename, remove); row.append(name, dates, actions); target.append(row);
+  }
+  status(data.length ? data.length + " llave(s) registrada(s)." : "Todavía no tienes llaves registradas.");
+}
+function refreshPasskeys() { return securityOperation(async (_, active, status) => { status("Consultando llaves…"); await renderPasskeys(active, status); }); }
+sec("securityToggle").addEventListener("click", () => {
+  if (!currentUser || passwordAction) return;
+  if (!sec("securityPanel").classList.contains("hidden")) { resetSecurityPanel(); return; }
+  securityVersion++;
+  sec("securityPanel").classList.remove("hidden");
+  sec("securityToggle").setAttribute("aria-expanded", "true");
+  sec("securityEmail").textContent = currentUser.email || "";
+  sec("securityPanel").scrollIntoView({block:"start"});
+  refreshPasskeys();
+});
+sec("securityClose").addEventListener("click", resetSecurityPanel);
+sec("passkeyRefresh").addEventListener("click", refreshPasskeys);
+sec("passkeyRegister").addEventListener("click", () => securityOperation(async (_, active, status) => {
+  if (!passkeysSupported() || typeof client.auth.registerPasskey !== "function") { status("Este navegador no permite registrar llaves de acceso."); return; }
+  status("Confirma la creación de la llave en tu dispositivo…");
+  const { data, error } = await client.auth.registerPasskey();
+  if (error || !data) throw error || new Error("registration_failed");
+  await renderPasskeys(active, status);
+  status("Llave registrada. Prueba a iniciar sesión con ella antes de depender de este método.");
+}));
+sec("securityRecovery").addEventListener("click", () => securityOperation(async (user, active, status) => {
+  if (!user.email || !user.email_confirmed_at) { status("La cuenta necesita un correo confirmado."); return; }
+  if (!window.confirm("¿Enviar un enlace de cambio de contraseña a tu correo confirmado?")) return;
+  status("Solicitando enlace…");
+  const { error } = await client.auth.resetPasswordForEmail(user.email, {redirectTo:AUTH_RETURN_URL});
+  if (error) { status(error.status === 429 ? "Demasiadas solicitudes. Inténtalo más tarde." : "No se pudo enviar el enlace."); return; }
+  status("Enlace solicitado. Revisa tu correo y la carpeta de spam. No se envía la contraseña.");
+}, "securityRecoveryStatus"));
 
 /* CONTROL DE AUTENTICACIÓN */
 if (passwordAction) {
