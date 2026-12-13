@@ -654,6 +654,12 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
 /* Vista tabular privada */
 .sheet-panel{margin-bottom:28px}.sheet-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.sheet-heading h2{font-size:18px;margin:0 0 6px}.sheet-link{display:inline-block;color:#c3ddff;border:1px solid #335985;border-radius:8px;padding:9px 12px;text-decoration:none;font-size:13px}.sheet-panel details{font-size:13px;margin:12px 0;color:#a9bddb}.sheet-panel form{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.sheet-panel form label{width:100%}.sheet-panel input{min-width:0;flex:1 1 200px;width:auto;background:#111c2e;color:#eef4ff;border:1px solid #263244;border-radius:8px;padding:9px}.sheet-panel button{width:auto;margin:0;font-size:12px;padding:9px 12px}.sheet-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:16px 0 8px}.sheet-tabs button{background:#111c2e;color:#a9bddb;border:1px solid #263244;padding:10px 4px;overflow-wrap:anywhere}.sheet-tabs button[aria-pressed=true]{background:#193458;color:#e3efff;border-color:#5599e8}.sheet-scroll{overflow:auto;max-height:480px;border:1px solid #263244;border-radius:8px}.sheet-grid{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}.sheet-grid th,.sheet-grid td{padding:10px 8px;border-bottom:1px solid #263244;border-right:1px solid #263244;text-align:left;overflow-wrap:anywhere}.sheet-grid th{position:sticky;top:0;background:#172943;color:#b9d1ef;font-weight:600;z-index:1}.sheet-grid tbody tr:nth-child(even){background:#111c2e}.sheet-grid td:last-child,.sheet-grid th:last-child{text-align:right}.sheet-pages{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}.sheet-panel .hidden{display:none!important}.sheet-grid.movements{min-width:690px}@media(max-width:600px){.sheet-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+/* Generador local de contraseñas */
+#passwordAction .password-tools{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 12px}
+#passwordAction .password-tools button{flex:1 1 150px;background:#111c2e;border:1px solid #263244;color:#93c5fd;padding:10px 12px;font-size:13px}
+#passwordAction .password-tools button:focus-visible{outline:2px solid #93c5fd;outline-offset:3px}
+#passwordGeneratorMessage{margin:0 0 14px;min-height:0}
+#passwordGeneratorMessage:empty{display:none}
 </style>
 </head>
 
@@ -703,6 +709,11 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
     <input id="newPassword" type="password" autocomplete="new-password" minlength="16" required>
     <label for="confirmPassword">Repite la contraseña</label>
     <input id="confirmPassword" type="password" autocomplete="new-password" minlength="16" required>
+    <div class="password-tools">
+      <button type="button" id="generatePassword">Generar contraseña segura</button>
+      <button type="button" id="togglePasswordVisibility" aria-pressed="false" aria-controls="newPassword confirmPassword">Mostrar contraseña</button>
+    </div>
+    <p id="passwordGeneratorMessage" class="info" role="status" aria-live="polite"></p>
     <button id="passwordActionSubmit" type="submit" style="width:100%">Guardar contraseña</button>
   </form>
   <p id="passwordActionMessage" class="info" role="status" aria-live="polite"></p>
@@ -2461,6 +2472,60 @@ const passwordMessage = document.getElementById("passwordActionMessage");
 let passwordActionUser = null;
 let passwordActionDone = false;
 let passwordActionBusy = false;
+
+// Generación criptográfica local: sin Math.random, sin almacenamiento ni llamadas de red.
+function generateSecurePassword() {
+  const groups = ["ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", "0123456789", "!@#$%&*+-_=?."];
+  const alphabet = groups.join("");
+  const limit = 256 - (256 % alphabet.length);
+  const bytes = new Uint8Array(64);
+  for (;;) {
+    let candidate = "";
+    while (candidate.length < 16) {
+      crypto.getRandomValues(bytes);
+      for (const byte of bytes) {
+        if (byte < limit) candidate += alphabet[byte % alphabet.length];
+        if (candidate.length === 16) break;
+      }
+    }
+    if (groups.every(group => Array.from(candidate).some(char => group.includes(char)))) {
+      bytes.fill(0);
+      return candidate;
+    }
+  }
+}
+const newPasswordInput = document.getElementById("newPassword");
+const confirmPasswordInput = document.getElementById("confirmPassword");
+const generatorMessage = document.getElementById("passwordGeneratorMessage");
+const visibilityButton = document.getElementById("togglePasswordVisibility");
+function setPasswordVisibility(visible) {
+  newPasswordInput.type = confirmPasswordInput.type = visible ? "text" : "password";
+  visibilityButton.textContent = visible ? "Ocultar contraseña" : "Mostrar contraseña";
+  visibilityButton.setAttribute("aria-pressed", String(visible));
+}
+function passwordToolsAvailable() {
+  return Boolean(passwordAction && passwordActionUser && !passwordActionBusy && !passwordActionDone);
+}
+document.getElementById("generatePassword").addEventListener("click", () => {
+  if (!passwordToolsAvailable()) return;
+  try {
+    const suggested = generateSecurePassword();
+    setPasswordVisibility(false);
+    newPasswordInput.value = suggested;
+    confirmPasswordInput.value = suggested;
+    passwordMessage.textContent = "";
+    generatorMessage.textContent = "Contraseña segura de 16 caracteres generada en tu dispositivo. Guárdala en tu gestor de contraseñas antes de continuar.";
+  } catch {
+    generatorMessage.textContent = "No se pudo generar una contraseña segura. Usa tu gestor de contraseñas o escribe una propia.";
+  }
+});
+visibilityButton.addEventListener("click", () => {
+  if (!passwordToolsAvailable()) return;
+  setPasswordVisibility(newPasswordInput.type === "password");
+});
+for (const field of [newPasswordInput, confirmPasswordInput]) {
+  field.addEventListener("input", () => { generatorMessage.textContent = ""; });
+}
 async function initializePasswordAction() {
   if (!passwordAction) return;
   document.getElementById("passwordActionTitle").textContent = passwordAction.type === "invite" ? "Crea tu contraseña" : "Restablecer contraseña";
@@ -2507,6 +2572,8 @@ passwordForm.addEventListener("submit", async e => {
     passwordActionUser = null;
     a.value = "";
     b.value = "";
+    setPasswordVisibility(false);
+    generatorMessage.textContent = "";
     passwordForm.classList.add("hidden");
     document.getElementById("passwordActionInfo").textContent = "Contraseña actualizada correctamente.";
     passwordMessage.textContent = "Vuelve al inicio para acceder a tu cuenta.";
