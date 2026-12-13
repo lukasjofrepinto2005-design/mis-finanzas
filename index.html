@@ -1039,8 +1039,16 @@ function escapeHTML(value) {
 /* FECHAS */
 
 function dateOnly(value) {
-  if (!value) return "";
-  return String(value).slice(0, 10);
+  if (typeof value !== "string" || !value) return "";
+  // Las fechas sin hora son fechas civiles, no instantes UTC.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const d = new Date(value + "T00:00:00Z");
+    return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === value ? value : "";
+  }
+  // Las fechas bancarias con zona horaria se muestran como en Google Sheets.
+  if (!/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)) return "";
+  const d = new Date(value);
+  return Number.isFinite(d.getTime()) ? madridDateString(d) : "";
 }
 
 function madridDateString(date = new Date()) {
@@ -1072,13 +1080,18 @@ function accountLabel(account, index) {
   return account?.account_name || `Cuenta ${index + 1}`;
 }
 
+function parseAmount(value) {
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  if (typeof value === "string" && !/^[+-]?\d+(?:\.\d+)?$/.test(value.trim())) return null;
+  const n = Number(value);
+  return Number.isFinite(n) && Number.isSafeInteger(Math.round(n * 100)) ? n : null;
+}
+
 function accountBalanceEUR(account) {
-  const balance = (account?.balances || []).find(b => b.balance_type === "CLBD");
-  const raw = balance?.balance_amount?.amount;
-  if (raw === null || raw === undefined || raw === "" ||
-      balance.balance_amount.currency !== "EUR") return null;
-  const amount = Number(raw);
-  return Number.isFinite(amount) ? amount : null;
+  if (!Array.isArray(account?.balances)) return null;
+  const balance = account.balances.find(b => b?.balance_type === "CLBD");
+  if (balance?.balance_amount?.currency !== "EUR") return null;
+  return parseAmount(balance.balance_amount.amount);
 }
 
 function renderBankTotal() {
@@ -1104,9 +1117,8 @@ function renderBankTotal() {
 
 /* MYBOX · datos propios, consultas de solo lectura y cálculo en céntimos */
 function moneyCents(value) {
-  if (value === null || value === undefined || value === "") return null;
-  const n = Number(value);
-  return Number.isFinite(n) && Number.isSafeInteger(Math.round(n * 100)) ? Math.round(n * 100) : null;
+  const n = parseAmount(value);
+  return n === null ? null : Math.round(n * 100);
 }
 
 function myboxSummary() {
@@ -1240,9 +1252,8 @@ function etiquetaEstadistica(t) {
 }
 
 function movementPresentation(t) {
-  if (t.amount === null || t.amount === undefined || t.amount === "") return { cls: "zero-amount", text: "No disponible" };
-  let value = Number(t.amount);
-  if (!Number.isFinite(value)) return { cls: "zero-amount", text: "No disponible" };
+  let value = parseAmount(t.amount);
+  if (value === null) return { cls: "zero-amount", text: "No disponible" };
   if (t.type === "expense" && value > 0) value = -value;
   const cls = value > 0 ? "income-amount" : value < 0 ? "expense-amount" : "zero-amount";
   const currency = t.currency || "EUR";
@@ -2154,8 +2165,7 @@ setInterval(() => { refreshStoredData().catch(() => console.error("No se pudiero
 /* Estadísticas: cálculo en céntimos sobre las mismas filas que el panel. */
 let statsReady = false;
 function statsDate(value) {
-  const d = new Date(value);
-  return value && Number.isFinite(d.getTime()) ? madridDateString(d) : "";
+  return dateOnly(value);
 }
 function statsCalculate(transactions, accounts, account, range, payments) {
   const keys = new Map(accounts.map(a => [a.account_key, a.account_name]));
