@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0b1220">
 <title>Mis Finanzas</title>
@@ -683,8 +684,29 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
     </button>
   </form>
 
-  <p id="message"></p>
+  <p id="message" role="status" aria-live="polite"></p>
+  <button type="button" id="forgotToggle" class="more-button">¿Has olvidado tu contraseña?</button>
+  <form id="forgotForm" class="hidden" style="margin-top:20px">
+    <label for="recoveryEmail">Correo de tu cuenta</label>
+    <input id="recoveryEmail" type="email" autocomplete="email" required maxlength="254">
+    <button id="forgotSubmit" type="submit" style="width:100%">Enviar enlace de recuperación</button>
+    <p class="info" id="forgotMessage" role="status" aria-live="polite"></p>
+  </form>
   <p class="info">Acceso privado mediante invitación.</p>
+</section>
+
+<section id="passwordAction" class="card auth hidden">
+  <h1 id="passwordActionTitle">Configurar contraseña</h1>
+  <p class="sub" id="passwordActionInfo">Comprobando el enlace seguro…</p>
+  <form id="passwordActionForm" class="hidden">
+    <label for="newPassword">Nueva contraseña (mínimo 16 caracteres)</label>
+    <input id="newPassword" type="password" autocomplete="new-password" minlength="16" required>
+    <label for="confirmPassword">Repite la contraseña</label>
+    <input id="confirmPassword" type="password" autocomplete="new-password" minlength="16" required>
+    <button id="passwordActionSubmit" type="submit" style="width:100%">Guardar contraseña</button>
+  </form>
+  <p id="passwordActionMessage" class="info" role="status" aria-live="polite"></p>
+  <button type="button" id="passwordActionBack" class="more-button">Volver al inicio</button>
 </section>
 
 <main id="dashboard" class="hidden">
@@ -940,9 +962,42 @@ button:focus-visible,input:focus-visible{outline:2px solid #93c5fd;outline-offse
 const SUPABASE_URL = "https://loskjacckkmpipprqbyf.supabase.co";
 const SUPABASE_KEY = "sb_publishable_39ez5JmrBwAFtP_wT5UOdQ_WoJ4a6HO";
 
+const AUTH_RETURN_URL = "https://lukasjofrepinto2005-design.github.io/mis-finanzas/";
+
+// Los enlaces de invitación y recuperación no abren el panel.
+// La sesión temporal se mantiene solo en memoria, separada del inicio habitual.
+function parsePasswordAction(href) {
+  const url = new URL(href);
+  const hash = new URLSearchParams(url.hash.slice(1));
+  const query = url.searchParams;
+  const type = hash.get("type") || query.get("type") || "";
+  const failed = ["error", "error_code", "error_description"].some(k => hash.has(k) || query.has(k));
+  if (!failed && type !== "invite" && type !== "recovery") return null;
+  const access = hash.get("access_token");
+  const refresh = hash.get("refresh_token");
+  return {
+    type,
+    failed: failed || !access || !refresh || hash.getAll("access_token").length !== 1 || hash.getAll("refresh_token").length !== 1,
+    access,
+    refresh
+  };
+}
+const passwordAction = parsePasswordAction(window.location.href);
+if (passwordAction) {
+  // Retirar los tokens antes de procesar la sesión; no conservarlos en la URL.
+  history.replaceState(null, "", window.location.pathname);
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("passwordAction").classList.remove("hidden");
+}
 const client = window.supabase.createClient(
   SUPABASE_URL,
-  SUPABASE_KEY
+  SUPABASE_KEY,
+  passwordAction ? { auth: {
+    persistSession: false,
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+    storageKey: "mf-password-action-temporary"
+  }} : { auth: { flowType: "implicit" } }
 );
 
 const loginSection = document.getElementById("login");
@@ -1953,6 +2008,7 @@ async function loadBankStatus(user) {
 /* MOSTRAR PANEL PRINCIPAL */
 
 async function showDashboard(user) {
+  if (passwordAction) return;
   if (currentUser && currentUser.id !== user.id) showLogin();
   currentUser = user;
   loadSheetLink();
@@ -1990,6 +2046,7 @@ document.getElementById("loginForm").addEventListener(
   async event => {
 
     event.preventDefault();
+    if (passwordAction) return;
 
     const button = document.getElementById("loginButton");
 
@@ -2369,25 +2426,117 @@ document.querySelectorAll("[data-sheet-tab]").forEach(b=>b.addEventListener("cli
 document.getElementById("sheetLinkForm").addEventListener("submit",e=>{e.preventDefault();if(!currentUser)return;const value=sheetSafeUrl(document.getElementById("sheetUrl").value.trim());const status=document.getElementById("sheetLinkMessage");if(!value){status.textContent="Introduce un enlace válido de Google Sheets.";return;}try{localStorage.setItem(sheetStorageKey(),value);loadSheetLink();status.textContent="Enlace guardado en este navegador.";}catch{status.textContent="El navegador no permite guardar el enlace.";}});
 document.getElementById("sheetRemove").addEventListener("click",()=>{if(!currentUser)return;try{localStorage.removeItem(sheetStorageKey());loadSheetLink();document.getElementById("sheetLinkMessage").textContent="Enlace eliminado.";}catch{document.getElementById("sheetLinkMessage").textContent="No se pudo eliminar el enlace.";}});
 
+/* RECUPERACIÓN DE CONTRASEÑA E INVITACIONES */
+const forgotForm = document.getElementById("forgotForm");
+const forgotMessage = document.getElementById("forgotMessage");
+document.getElementById("forgotToggle").addEventListener("click", () => {
+  if (passwordAction) return;
+  forgotForm.classList.toggle("hidden");
+  if (!forgotForm.classList.contains("hidden")) {
+    const email = document.getElementById("recoveryEmail");
+    email.value = document.getElementById("email").value.trim();
+    email.focus();
+  }
+});
+forgotForm.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (passwordAction) return;
+  const button = document.getElementById("forgotSubmit");
+  button.disabled = true;
+  forgotMessage.textContent = "Solicitando enlace…";
+  try {
+    const email = document.getElementById("recoveryEmail").value.trim();
+    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: AUTH_RETURN_URL });
+    // No revelar si existe o no una cuenta asociada al correo.
+    forgotMessage.textContent = error?.status === 429
+      ? "Demasiadas solicitudes. Inténtalo más tarde."
+      : "Si la cuenta existe y el envío está disponible, recibirás un enlace. Revisa también el spam.";
+  } catch {
+    forgotMessage.textContent = "No se pudo completar la solicitud. Inténtalo más tarde.";
+  } finally { button.disabled = false; }
+});
+
+const passwordForm = document.getElementById("passwordActionForm");
+const passwordMessage = document.getElementById("passwordActionMessage");
+let passwordActionUser = null;
+let passwordActionDone = false;
+let passwordActionBusy = false;
+async function initializePasswordAction() {
+  if (!passwordAction) return;
+  document.getElementById("passwordActionTitle").textContent = passwordAction.type === "invite" ? "Crea tu contraseña" : "Restablecer contraseña";
+  const info = document.getElementById("passwordActionInfo");
+  try {
+    if (passwordAction.failed) throw new Error("invalid_link");
+    const { data, error } = await client.auth.setSession({access_token: passwordAction.access, refresh_token: passwordAction.refresh});
+    if (error || !data.session?.user) throw new Error("invalid_session");
+    const { data: verified, error: verifyError } = await client.auth.getUser();
+    if (verifyError || !verified.user || verified.user.id !== data.session.user.id) throw new Error("invalid_user");
+    passwordActionUser = verified.user.id;
+    info.textContent = "Introduce una contraseña nueva y única para Mis Finanzas.";
+    passwordForm.classList.remove("hidden");
+  } catch {
+    passwordActionUser = null;
+    info.textContent = "El enlace no es válido, ya se ha utilizado o ha caducado. Solicita uno nuevo.";
+  } finally {
+    passwordAction.access = null;
+    passwordAction.refresh = null;
+  }
+}
+passwordForm.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!passwordAction || !passwordActionUser || passwordActionDone || passwordActionBusy) return;
+  const a = document.getElementById("newPassword");
+  const b = document.getElementById("confirmPassword");
+  if (a.value.length < 16 || a.value !== b.value) {
+    passwordMessage.textContent = "Las contraseñas deben coincidir y tener al menos 16 caracteres.";
+    return;
+  }
+  const button = document.getElementById("passwordActionSubmit");
+  passwordActionBusy = true;
+  button.disabled = true;
+  passwordMessage.textContent = "Guardando contraseña…";
+  try {
+    const { data: verified, error: verifyError } = await client.auth.getUser();
+    if (verifyError || verified.user?.id !== passwordActionUser) throw new Error("invalid_session");
+    const { error } = await client.auth.updateUser({password: a.value});
+    if (error) {
+      passwordMessage.textContent = "No se pudo guardar la contraseña. Usa una contraseña nueva de al menos 16 caracteres o solicita otro enlace.";
+      return;
+    }
+    passwordActionDone = true;
+    passwordActionUser = null;
+    a.value = "";
+    b.value = "";
+    passwordForm.classList.add("hidden");
+    document.getElementById("passwordActionInfo").textContent = "Contraseña actualizada correctamente.";
+    passwordMessage.textContent = "Vuelve al inicio para acceder a tu cuenta.";
+    // Finalizar la sesión temporal. No usarla para consultar el panel bancario.
+    try { await client.auth.signOut({scope: "local"}); } catch { /* La sesión no se guarda en el navegador. */ }
+  } catch {
+    passwordMessage.textContent = "No se pudo validar la sesión. Solicita un enlace nuevo.";
+  } finally {
+    passwordActionBusy = false;
+    button.disabled = passwordActionDone;
+  }
+});
+document.getElementById("passwordActionBack").addEventListener("click", async () => {
+  if (!passwordAction || passwordActionBusy) return;
+  if (passwordActionUser) { try { await client.auth.signOut({scope: "local"}); } catch {} }
+  window.location.replace(AUTH_RETURN_URL);
+});
+
 /* CONTROL DE AUTENTICACIÓN */
-
-client.auth.onAuthStateChange((event, session) => {
-
-  if (event === "SIGNED_OUT") {
-    showLogin();
-  }
-
-});
-
-client.auth.getSession().then(({ data }) => {
-
-  if (data.session?.user) {
-    showDashboard(data.session.user);
-  } else {
-    showLogin();
-  }
-
-});
+if (passwordAction) {
+  initializePasswordAction();
+} else {
+  client.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_OUT") showLogin();
+  });
+  client.auth.getSession().then(({ data }) => {
+    if (data.session?.user) showDashboard(data.session.user);
+    else showLogin();
+  });
+}
 </script>
 
 </body>
