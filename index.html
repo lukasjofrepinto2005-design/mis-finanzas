@@ -1348,9 +1348,24 @@ function categoriaEstadistica(t) {
 function tipoEstadistico(t) {
   return t.reporting_type || (t.type === "income" ? "Ingreso" : "Gasto");
 }
+function conceptoMovimiento(t) {
+  return t.description || t.merchant || "Sin concepto";
+}
+function tituloMovimiento(t) {
+  const concepto = conceptoMovimiento(t);
+  const nombre = String(t.merchant || "").trim();
+  const extra = nombre && nombre !== String(concepto).trim()
+    ? '<div class="movement-date">' + escapeHTML(nombre) + '</div>' : '';
+  return '<div class="movement-name">' + escapeHTML(concepto) + '</div>' + extra;
+}
+function contarMovimientos(n) {
+  return n + (n === 1 ? " movimiento" : " movimientos");
+}
 function etiquetaEstadistica(t) {
   const tipo = tipoEstadistico(t);
-  return categoriaEstadistica(t) + ((tipo === "Traspaso" || tipo === "Devolución") ? " · " + tipo : "");
+  const categoria = categoriaEstadistica(t);
+  if (categoria === tipo) return categoria;
+  return categoria + ((tipo === "Traspaso" || tipo === "Devolución") ? " · " + tipo : "");
 }
 
 function movementPresentation(t) {
@@ -1538,7 +1553,7 @@ function renderSelectedAccount() {
 
   document.getElementById("movementCount").textContent =
     showAllMovements
-      ? accountTransactions.length + " movimientos"
+      ? contarMovimientos(accountTransactions.length)
       : "Últimos 5";
 
   const box = document.getElementById("movementBox");
@@ -1555,10 +1570,6 @@ function renderSelectedAccount() {
 
   const rows = visibleTransactions.map(t => {
 
-    const description = escapeHTML(
-      t.merchant || t.description || "Movimiento"
-    );
-
     const date = formatDate(t.transaction_date);
 
     const movement = movementPresentation(t);
@@ -1566,7 +1577,7 @@ function renderSelectedAccount() {
     return `
       <div class="movement-row">
         <div class="movement-description">
-          <div class="movement-name">${description}</div>
+          ${tituloMovimiento(t)}
           <div class="movement-date">
             ${escapeHTML(date)}
             ${" · " + escapeHTML(etiquetaEstadistica(t))}
@@ -1964,10 +1975,6 @@ function renderSearchResults() {
 
   box.innerHTML = results.map(t => {
 
-    const description = escapeHTML(
-      t.merchant || t.description || "Movimiento"
-    );
-
     const date = formatDate(t.transaction_date);
 
     const movement = movementPresentation(t);
@@ -1976,7 +1983,7 @@ function renderSearchResults() {
       <div class="movement-row">
 
         <div class="movement-description">
-          <div class="movement-name">${description}</div>
+          ${tituloMovimiento(t)}
 
           <div class="movement-date">
             ${escapeHTML(date)}
@@ -2391,7 +2398,7 @@ function renderStats() {
   let cumulative=0;
   const trend = d.months.map(([month,m])=>{const net=m.income-m.expense-m.investment-m.unallocated; cumulative+=net; return [month,m.income,m.expense,net,cumulative];});
   const maxTrend=Math.max(1,...trend.map(r=>Math.abs(r[4])));
-  target.innerHTML=`<p class="stats-note">${d.count} movimientos · ${range?escapeHTML(formatDate(range.from)+" – "+formatDate(range.to)):"Historial importado completo"}. No incluye movimientos archivados. Fechas presupuestarias; el historial completo puede incluir nóminas ya cobradas asignadas al próximo mes.</p>
+  target.innerHTML=`<p class="stats-note">${contarMovimientos(d.count)} · ${range?escapeHTML(formatDate(range.from)+" – "+formatDate(range.to)):"Historial importado completo"}. No incluye movimientos archivados. Fechas presupuestarias; el historial completo puede incluir nóminas ya cobradas asignadas al próximo mes.</p>
   <div class="stats-kpis">${kpi("Ingresos (sin traspasos ni efectivo)",d.income,"stats-positive")}${kpi("Gastos netos de devoluciones",d.expenses,"stats-negative")}${kpi("Balance antes de inversión",d.operating,tone(d.operating))}${kpi("Balance tras inversión y ahorro",d.net,tone(d.net))}</div>
   ${renderConciliacion(account,period,d)}
   ${d.unallocated?`<p class="stats-note">Hay ${fmt(d.unallocated)} de ahorro o cuotas sin desglose confirmado: se restan del balance final, pero no se consideran gasto de consumo ni inversión confirmada.</p>`:""}
@@ -2456,7 +2463,7 @@ function renderSheetPreview(){
     }
     const d=statsCalculate(dashboardTransactions,dashboardAccounts,account,range,myboxState==="ready"?mybox.payments:[]);
     if(sheetTab==="summary"){
-      const rows=[["Ingresos sin traspasos ni efectivo",fmt(d.income)],["Gastos habituales netos",fmt(d.expenses-d.insurance)],["Seguro MYBOX identificado",fmt(d.insurance)],["Inversión MYBOX identificada",fmt(d.investment)],["Ahorro sin desglose",fmt(d.unallocated)],["Balance económico",fmt(d.net)],["Traspasos propios recibidos",fmt(d.transfersIn)],["Traspasos propios enviados",fmt(-d.transfersOut)],["Efectivo neto",fmt(d.cashIn-d.cashOut)]];
+      const rows=[["Ingresos sin traspasos ni efectivo",fmt(d.income)],["Gastos habituales netos",fmt(d.expenses-d.insurance)],["Seguro MYBOX identificado",fmt(d.insurance)],["Inversión MYBOX identificada",fmt(d.investment)],["Ahorro sin desglose",fmt(d.unallocated)],["Balance económico",fmt(d.net)],["Traspasos propios recibidos",fmt(d.transfersIn)],["Traspasos propios enviados",fmt(d.transfersOut ? -d.transfersOut : 0)],["Efectivo neto",fmt(d.cashIn-d.cashOut)]];
       if(period==="month"){const r=conciliarMesActual(dashboardTransactions,dashboardAccounts,account,madridDateString());rows.push(["Remanente presupuestario inferido",fmt(r.carry)],["Disponible asignado al mes",fmt(r.available)],["Saldo contable bancario",fmt(r.bank)],["Control del desglose",fmt(r.control)]);}
       target.innerHTML=sheetTable(["Concepto","Importe"],rows)+`<p class="stats-note">Fechas presupuestarias. Remanente inferido, no verificado históricamente.</p>`;return;
     }
@@ -2467,8 +2474,8 @@ function renderSheetPreview(){
     }
     const list=dashboardTransactions.filter(t=>{const name=keys.get(String(t.external_id).split(":")[0]);return name&&(account==="all"||name===account)&&(!range||(t.reporting_date>=range.from&&t.reporting_date<=range.to));});
     const size=20,pages=Math.max(1,Math.ceil(list.length/size));sheetPage=Math.max(0,Math.min(sheetPage,pages-1));
-    const rows=list.slice(sheetPage*size,(sheetPage+1)*size).map(t=>[formatDate(t.transaction_date),formatDate(t.reporting_date),keys.get(String(t.external_id).split(":")[0]),t.description||t.merchant||"Sin concepto",t.reporting_category,t.reporting_type,movementPresentation(t).text]);
-    target.innerHTML=sheetTable(["Fecha bancaria","Fecha presupuesto","Cuenta","Concepto","Categoría","Tipo","Importe"],rows,"movements")+`<div class="sheet-pages"><button type="button" id="sheetPrev" ${sheetPage===0?"disabled":""}>Anterior</button><span class="info">${list.length} movimientos · ${sheetPage+1}/${pages}</span><button type="button" id="sheetNext" ${sheetPage+1>=pages?"disabled":""}>Siguiente</button></div>`;
+    const rows=list.slice(sheetPage*size,(sheetPage+1)*size).map(t=>[formatDate(t.transaction_date),formatDate(t.reporting_date),keys.get(String(t.external_id).split(":")[0]),conceptoMovimiento(t),t.reporting_category,t.reporting_type,movementPresentation(t).text]);
+    target.innerHTML=sheetTable(["Fecha bancaria","Fecha presupuesto","Cuenta","Concepto","Categoría","Tipo","Importe"],rows,"movements")+`<div class="sheet-pages"><button type="button" id="sheetPrev" ${sheetPage===0?"disabled":""}>Anterior</button><span class="info">${contarMovimientos(list.length)} · ${sheetPage+1}/${pages}</span><button type="button" id="sheetNext" ${sheetPage+1>=pages?"disabled":""}>Siguiente</button></div>`;
     document.getElementById("sheetPrev").onclick=()=>{sheetPage--;renderSheetPreview();};document.getElementById("sheetNext").onclick=()=>{sheetPage++;renderSheetPreview();};
   }catch(e){target.textContent="No se puede calcular esta vista: "+e.message;}
 }
