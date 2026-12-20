@@ -1056,6 +1056,7 @@ const bankMessage = document.getElementById("bankMessage");
 
 let currentUser = null;
 let bankConnected = false;
+let bankAuthEpoch = 0;
 let bankRefreshing = false;
 
 function updateRefreshButton() {
@@ -1090,6 +1091,7 @@ function showLogin(error = "") {
   closeSearchScreen();
   message.textContent = error;
   currentUser = null;
+  bankAuthEpoch++;
   resetSecurityPanel();
   resetSheetPreview();
   myboxLoadVersion++;
@@ -1129,6 +1131,7 @@ function showLogin(error = "") {
   document.getElementById("bankStatus").textContent = "Cuenta bancaria pendiente de conectar";
   document.getElementById("bankBadge").textContent = "Conexión pendiente";
   document.getElementById("connectBank").textContent = "Conectar Imagin";
+  document.getElementById("connectBank").disabled = false;
   selectedAccountIndex = 0;
   showAllMovements = false;
   document.getElementById("accountSelector").replaceChildren();
@@ -2167,60 +2170,40 @@ document.getElementById("logout").addEventListener(
 
 /* CONECTAR IMAGIN */
 
-document.getElementById("connectBank").addEventListener(
-  "click",
-  async () => {
-
-    const button = document.getElementById("connectBank");
-
-    button.disabled = true;
-    button.textContent = "Preparando conexión...";
-    bankMessage.textContent = "";
-
-    try {
-
-      const { data: sessionData, error: sessionError } =
-        await client.auth.getSession();
-
-      const accessToken = sessionData.session?.access_token;
-
-      if (sessionError || !accessToken) {
-        throw new Error(
-          "Sesión caducada. Vuelve a iniciar sesión."
-        );
-      }
-
-      const { data, error } = await client.functions.invoke(
-        "enablebanking",
-        {
-          body: {},
-          headers: {
-            Authorization: `Bearer ${accessToken}`
-          }
-        }
-      );
-
-      if (error) throw error;
-
-      if (!data?.url) {
-        throw new Error(
-          data?.error || "No se recibió el enlace bancario."
-        );
-      }
-
-      window.location.href = data.url;
-
-    } catch (error) {
-
-      console.error(error);
-
-      bankMessage.textContent = error.message;
-
-      button.disabled = false;
-      button.textContent = "Conectar Imagin";
+document.getElementById("connectBank").addEventListener("click", async () => {
+  const button = document.getElementById("connectBank");
+  if (!currentUser || button.disabled) return;
+  const uid = currentUser.id;
+  const epoch = bankAuthEpoch;
+  const active = () => currentUser?.id === uid && bankAuthEpoch === epoch;
+  button.disabled = true;
+  button.textContent = "Preparando conexión...";
+  bankMessage.textContent = "";
+  try {
+    const { data: sessionData, error: sessionError } = await client.auth.getSession();
+    if (!active()) return;
+    const session = sessionData.session;
+    if (sessionError || !session?.access_token || session.user?.id !== uid) {
+      throw new Error("Sesión caducada. Vuelve a iniciar sesión.");
     }
+    const { data, error } = await client.functions.invoke("enablebanking", {
+      body: {},
+      headers: { Authorization: `Bearer ${session.access_token}` }
+    });
+    if (!active()) return;
+    if (error || !data?.url) throw new Error("No se pudo preparar la conexión bancaria.");
+    const destination = new URL(data.url);
+    if (destination.protocol !== "https:" || destination.username || destination.password) {
+      throw new Error("El enlace de autorización no es seguro.");
+    }
+    window.location.href = destination.href;
+  } catch (error) {
+    if (!active()) return;
+    bankMessage.textContent = error.message || "No se pudo preparar la conexión bancaria.";
+    button.disabled = false;
+    button.textContent = bankConnected ? "Volver a conectar Imagin" : "Conectar Imagin";
   }
-);
+});
 
 /* ACTUALIZAR BANCO MANUALMENTE */
 
