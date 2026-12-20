@@ -1108,6 +1108,27 @@ function showLogin(error = "") {
   bankConnected = false;
   dashboardAccounts = [];
   dashboardTransactions = [];
+  // Vaciar también el contenido oculto y los filtros de la sesión anterior.
+  statsReady = false;
+  document.getElementById("statsContent").replaceChildren();
+  document.getElementById("statsAccount").value = "Principal";
+  document.getElementById("statsPeriod").value = "month";
+  for (const id of ["useremail", "welcome", "bankMessage"]) {
+    document.getElementById(id).textContent = "";
+  }
+  for (const id of ["movementSearch", "dateFrom", "dateTo"]) {
+    document.getElementById(id).value = "";
+  }
+  searchType = "all";
+  searchPeriod = "month";
+  searchCustomDates = false;
+  document.getElementById("searchResultCount").textContent = "0 resultados";
+  document.getElementById("searchResultsTitle").textContent = "Movimientos";
+  document.getElementById("searchBalanceLabel").textContent = "SALDO DE LA CUENTA";
+  document.getElementById("movementCount").textContent = "Últimos 5";
+  document.getElementById("bankStatus").textContent = "Cuenta bancaria pendiente de conectar";
+  document.getElementById("bankBadge").textContent = "Conexión pendiente";
+  document.getElementById("connectBank").textContent = "Conectar Imagin";
   selectedAccountIndex = 0;
   showAllMovements = false;
   document.getElementById("accountSelector").replaceChildren();
