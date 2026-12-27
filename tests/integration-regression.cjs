@@ -71,6 +71,22 @@ async function integrationChecks(html) {
     const t=setup();t.app.login("A");t.pages.push({data:[row("x:unknown")]});await t.app.manual();
     check(!t.app.state().statsReady&&t.app.state().status.includes("no se pudo recargar"),"Manual sync distinguishes successful backend call from failed load");
   }
+  {
+    const categoryRows=new Function(extract("const sheetCategoryNames","function sheetSafeUrl(")+"return sheetCategoryRows")();
+    const total=rows=>rows.reduce((s,r)=>s+r.amount,0);
+    const sample={categories:[["Alimentación",1000],["Regalo",500],["Cuidado personal",200],["Seguro MYBOX",100]],insurance:100};
+    const rows=categoryRows(sample);
+    check(total(rows)===1700,"All habitual categories included");
+    check(rows.some(x=>x.name==="Regalo"&&x.amount===500),"Non-default gift category preserved");
+    check(rows.some(x=>x.name==="Cuidado personal"&&x.amount===200),"Manual category preserved");
+    check(!rows.some(x=>x.name==="Seguro MYBOX"),"Identified insurance separated");
+    check(Math.abs(rows.reduce((s,x)=>s+x.percent,0)-100)<1e-8,"Complete category percentages");
+    check(categoryRows({categories:[["Seguro MYBOX",150]],insurance:100}).find(x=>x.name==="Seguro MYBOX")?.amount===50,"Other expenses in insurance category retained");
+    check(categoryRows({categories:[["Regalo",-200],["Otros",200]],insurance:0}).every(x=>x.percent===0),"Zero net total has zero percentages");
+    check(total(categoryRows({categories:[["Regalo",-200],["Otros",500]],insurance:0}))===300,"Category refunds remain negative");
+    check(categoryRows({categories:[],insurance:0}).length===8,"Empty standard categories remain");
+    check(categoryRows({categories:[["Otros",1000]],insurance:0}).filter(x=>x.name==="Otros").length===1,"Standard category not duplicated");
+  }
   return passed;
 }
 if(typeof module!=="undefined"&&require.main===module){
