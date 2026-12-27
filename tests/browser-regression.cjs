@@ -9,7 +9,8 @@ function mockSupabase(){
   const account=(key,name,amount)=>({account_key:key,account_uid:key+"-uid",account_name:name,balances:[{balance_type:"CLBD",balance_amount:{amount,currency:"EUR"}}]});
   const accounts=[account("p","Principal","500"),account("a","Ahorros","2200")];
   const makeRow=(key,i,description)=>({external_id:key+":"+i,amount:"10",currency:"EUR",type:"expense",category:"Alimentación",reporting_type:"Gasto",reporting_category:"Alimentación",transaction_date:today,reporting_date:today,description,merchant:""});
-  window.fakeBank={setDuplicate:v=>{duplicate=v}};
+  let largeRows=null;
+  window.fakeBank={setDuplicate:v=>{duplicate=v},setLargeDataset:()=>{largeRows=Array.from({length:1000},(_,i)=>makeRow(i<500?"p":"a",i,"Fixture-"+i));}};
   const session=()=>user?{user,access_token:"test-only"}:null;
   window.supabase={createClient(url,key){
     if(url!=="https://example.invalid"||key!=="test-only")throw Error("Unexpected real configuration");
@@ -43,8 +44,9 @@ function mockSupabase(){
           range(from,to){
             if(table!=="transactions"||!user||filters.user_id!==user.id||filters.bank_connection_id!=="fixture-"+user.id)throw Error("Invalid transaction scope");
             const rows=user.id==="A"?[...Array.from({length:6},(_,i)=>{const t=makeRow("p",i,"Compra-A-"+i);if(i===4||i===5)t.category=t.reporting_category=i===4?"Regalo":"Cuidado personal";return t;}),makeRow("a",1,"Ahorro-A")]:[makeRow("p",1,"Compra-B")];
-            if(duplicate)rows.push(rows[0]);
-            return Promise.resolve({data:rows.slice(from,to+1)});
+            const source=largeRows||rows;
+            if(duplicate)source.push(source[0]);
+            return Promise.resolve({data:source.slice(from,to+1)});
           }};
         return q;
       }
@@ -158,4 +160,5 @@ async function main(){
     const passed=JSON.parse(result.slice(5));passed.forEach(n=>console.log("PASS "+n));console.log(passed.length+" browser checks passed");
   }finally{server.close();fs.rmSync(dir,{recursive:true,force:true,maxRetries:12,retryDelay:150});}
 }
+module.exports={mockSupabase};
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1;});
