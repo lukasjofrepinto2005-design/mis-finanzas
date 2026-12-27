@@ -2470,7 +2470,10 @@ const sheetCategoryNames = ["Alimentación","Transporte","Compras","Ocio","Suscr
 let sheetTab = "summary", sheetPage = 0;
 function sheetCategoryRows(d) {
   const cats = new Map(d.categories);
-  const rows = sheetCategoryNames.map(name=>({name,amount:cats.get(name)||0}));
+  // Mostrar también categorías nuevas o manuales. Solo separar el seguro identificado.
+  if (cats.has("Seguro MYBOX")) cats.set("Seguro MYBOX",cats.get("Seguro MYBOX")-d.insurance);
+  const names = new Set([...sheetCategoryNames,...[...cats].filter(([name,amount])=>name!=="Seguro MYBOX"||amount!==0).map(([name])=>name)]);
+  const rows = [...names].map(name=>({name,amount:cats.get(name)||0}));
   const sum = rows.reduce((a,r)=>a+r.amount,0);
   return rows.map(r=>({...r,percent:sum?r.amount/sum*100:0})).sort((a,b)=>b.amount-a.amount||a.name.localeCompare(b.name));
 }
