@@ -1,0 +1,51 @@
+name: Regresiones Mis Finanzas
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - main
+      - 'integration/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: regression-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    name: Pruebas sin datos reales
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Comprobar Node y sintaxis
+        run: |
+          node --version
+          node --check sw.js
+          node --check pwa-register.js
+          node --check tests/pwa-regression.cjs
+          node --check tests/integration-regression.cjs
+      - name: Regresión de interfaz en Chromium
+        run: |
+          for viewport in 360,800 390,844 412,915 768,1024 1366,768; do
+            echo "Viewport: $viewport"
+            MF_VIEWPORT="$viewport" node tests/browser-regression.cjs
+          done
+      - name: Service worker real en Chromium
+        run: node tests/pwa-browser-regression.cjs
+      - name: Regresión PWA
+        run: node tests/pwa-regression.cjs
+      - name: Regresión integrada
+        run: node tests/integration-regression.cjs
+      - name: Límite compartido en PostgreSQL aislado
+        run: bash tests/sync-limit-regression.sh
+      - name: Rendimiento real con datos sintéticos
+        run: node tests/browser-performance.cjs
