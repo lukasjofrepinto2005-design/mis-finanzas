@@ -33,6 +33,8 @@ jobs:
           node --check pwa-register.js
           node --check tests/pwa-regression.cjs
           node --check tests/integration-regression.cjs
+      - name: Regresión de interfaz en Chromium
+        run: node tests/browser-regression.cjs
       - name: Regresión PWA
         run: node tests/pwa-regression.cjs
       - name: Regresión integrada
