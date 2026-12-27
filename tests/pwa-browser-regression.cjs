@@ -83,6 +83,6 @@ async function main(){
     check(await evaluate("navigator.serviceWorker.getRegistration().then(r=>r.active===navigator.serviceWorker.controller&&Boolean(r.waiting))"),"New worker waits; open session not forcibly replaced");
     check(await evaluate("caches.keys().then(k=>k.length)")===0,"No Cache Storage after update");
     passed.forEach(n=>console.log("PASS "+n));console.log(passed.length+" live worker checks passed");
-  }finally{if(socket)socket.close();if(child){child.kill("SIGKILL");await new Promise(r=>{if(child.exitCode!==null||child.signalCode!==null)r();else child.once("close",r);});}server.close();fs.rmSync(dir,{recursive:true,force:true});}
+  }finally{if(socket)socket.close();if(child){child.kill("SIGTERM");await new Promise(r=>{if(child.exitCode!==null||child.signalCode!==null){r();return;}const timer=setTimeout(()=>child.kill("SIGKILL"),3000);child.once("close",()=>{clearTimeout(timer);r();});});}server.close();fs.rmSync(dir,{recursive:true,force:true,maxRetries:12,retryDelay:150});}
 }
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1;});
