@@ -1056,6 +1056,7 @@ const bankMessage = document.getElementById("bankMessage");
 
 let currentUser = null;
 let bankConnected = false;
+let bankAuthEpoch = 0;
 let bankRefreshing = false;
 
 function updateRefreshButton() {
@@ -1074,6 +1075,7 @@ let selectedMybox = false;
 let myboxHistoryOpen = false;
 let myboxLoadVersion = 0;
 let bankLoadVersion = 0;
+let bankLoadError = "";
 let passiveRefreshing = false;
 
 /* ESTADO DEL BUSCADOR */
@@ -1090,10 +1092,15 @@ function showLogin(error = "") {
   closeSearchScreen();
   message.textContent = error;
   currentUser = null;
+  bankAuthEpoch++;
+  bankRefreshing = false;
+  passiveRefreshing = false;
   resetSecurityPanel();
+  setSecurityBusy(false);
   resetSheetPreview();
   myboxLoadVersion++;
   bankLoadVersion++;
+  bankLoadError = "";
   mybox = null;
   myboxState = "loading";
   selectedMybox = false;
@@ -1108,6 +1115,28 @@ function showLogin(error = "") {
   bankConnected = false;
   dashboardAccounts = [];
   dashboardTransactions = [];
+  // Vaciar también el contenido oculto y los filtros de la sesión anterior.
+  statsReady = false;
+  document.getElementById("statsContent").replaceChildren();
+  document.getElementById("statsAccount").value = "Principal";
+  document.getElementById("statsPeriod").value = "month";
+  for (const id of ["useremail", "welcome", "bankMessage"]) {
+    document.getElementById(id).textContent = "";
+  }
+  for (const id of ["movementSearch", "dateFrom", "dateTo"]) {
+    document.getElementById(id).value = "";
+  }
+  searchType = "all";
+  searchPeriod = "month";
+  searchCustomDates = false;
+  document.getElementById("searchResultCount").textContent = "0 resultados";
+  document.getElementById("searchResultsTitle").textContent = "Movimientos";
+  document.getElementById("searchBalanceLabel").textContent = "SALDO DE LA CUENTA";
+  document.getElementById("movementCount").textContent = "Últimos 5";
+  document.getElementById("bankStatus").textContent = "Cuenta bancaria pendiente de conectar";
+  document.getElementById("bankBadge").textContent = "Conexión pendiente";
+  document.getElementById("connectBank").textContent = "Conectar Imagin";
+  document.getElementById("connectBank").disabled = false;
   selectedAccountIndex = 0;
   showAllMovements = false;
   document.getElementById("accountSelector").replaceChildren();
@@ -1194,8 +1223,10 @@ function parseAmount(value) {
 
 function accountBalanceEUR(account) {
   if (!Array.isArray(account?.balances)) return null;
-  const balance = account.balances.find(b => b?.balance_type === "CLBD");
-  if (balance?.balance_amount?.currency !== "EUR") return null;
+  const candidates = account.balances.filter(b => b?.balance_type === "CLBD" && b?.balance_amount?.currency === "EUR");
+  // No elegir arbitrariamente un saldo si hay más de un CLBD en EUR.
+  if (candidates.length !== 1) return null;
+  const balance = candidates[0];
   return parseAmount(balance.balance_amount.amount);
 }
 
@@ -1212,12 +1243,12 @@ function renderBankTotal() {
   const complete = bankCents !== null && myboxState === "ready" && summary !== null;
   label.textContent = complete ? "PATRIMONIO TOTAL ESTIMADO" : "TOTAL DE CUENTAS BANCARIAS";
   total.textContent = bankCents === null ? "No disponible" : euros((bankCents + (complete ? summary.estimated : 0)) / 100);
-  note.textContent = complete
+  note.textContent = bankLoadError || (complete
     ? `Saldo bancario: ${euros(bankCents / 100)} · MYBOX estimado: ${euros(summary.estimated / 100)}`
     : myboxState === "none" ? "Saldo bancario disponible en la consulta. Sin contrato MYBOX registrado."
     : myboxState === "loading" ? "Consultando MYBOX…"
     : bankCents === null ? "No se dispone de todos los saldos bancarios; patrimonio total no calculado."
-    : "MYBOX no disponible; no está incluido en el total.";
+    : "MYBOX no disponible; no está incluido en el total.");
 }
 
 /* MYBOX · datos propios, consultas de solo lectura y cálculo en céntimos */
@@ -1413,76 +1444,84 @@ async function loadTransactions(user, conservarSeleccion = false) {
   renderStats();
   const valid = () => currentUser?.id === user.id && version === bankLoadVersion;
 
-  const box = document.getElementById("movementBox");
-
-  const { data: connections, error: connectionError } = await client
-    .rpc("obtener_cuentas_panel");
-
-  if (!valid()) return false;
-
-  if (connectionError) {
-    console.error(connectionError);
-    box.textContent = "Error al consultar la conexión bancaria.";
-    return false;
-  }
-
-  if (!connections || !connections.length) {
-    box.textContent = "No se encontró una conexión bancaria.";
-    return false;
-  }
-
-  const connection = connections[0];
-
-  const nextAccounts = Array.isArray(connection.account_balances) ? connection.account_balances : [];
-  if (nextAccounts.length !== 2 ||
-      new Set(nextAccounts.map(a => a.account_key)).size !== 2 ||
-      new Set(nextAccounts.map(a => a.account_uid)).size !== 2 ||
-      !nextAccounts.every(a => typeof a.account_key === "string" && a.account_key &&
-        typeof a.account_uid === "string" && a.account_uid && Array.isArray(a.balances)) ||
-      nextAccounts[0].account_name !== "Principal" || nextAccounts[1].account_name !== "Ahorros") {
-    box.textContent = "No se pudieron verificar las identidades bancarias.";
-    return false;
-  }
-
-  // Carga paginada: no truncar el historial en 500 movimientos.
-  const transactions = [];
-  const pageSize = 250;
-  for (let offset = 0; ; offset += pageSize) {
-    const { data: page, error } = await client
-      .from("transactions")
-      .select("external_id,transaction_date,description,merchant,amount,currency,category,type,reporting_category,reporting_type,reporting_date")
-      .eq("user_id", user.id)
-      .eq("bank_connection_id", connection.id)
-      .order("transaction_date", { ascending: false })
-      .order("external_id", { ascending: true })
-      .range(offset, offset + pageSize - 1);
+  const fail = message => {
     if (!valid()) return false;
-    if (error || !Array.isArray(page)) {
-      box.textContent = "Error al cargar los movimientos.";
-      return false;
+    bankLoadError = message;
+    dashboardAccounts = [];
+    dashboardTransactions = [];
+    selectedAccountIndex = 0;
+    showAllMovements = false;
+    statsReady = false;
+    renderBankTotal();
+    renderAccountDashboard();
+    return false;
+  };
+
+  let nextAccounts;
+  const transactions = [];
+  try {
+    const { data: connections, error: connectionError } = await client.rpc("obtener_cuentas_panel");
+    if (!valid()) return false;
+    if (connectionError || !Array.isArray(connections)) {
+      return fail("Error al consultar la conexión bancaria. Datos no disponibles.");
     }
-    transactions.push(...page);
-    if (page.length < pageSize) break;
+    if (!connections.length) return fail("No se encontró una conexión bancaria.");
+    const connection = connections[0];
+    if (typeof connection?.id !== "string" || !connection.id.trim()) {
+      return fail("No se pudo verificar la conexión bancaria.");
+    }
+
+    nextAccounts = Array.isArray(connection.account_balances) ? connection.account_balances : [];
+    if (nextAccounts.length !== 2 ||
+        !nextAccounts.every(a => typeof a?.account_key === "string" && a.account_key &&
+          typeof a.account_uid === "string" && a.account_uid && Array.isArray(a.balances)) ||
+        new Set(nextAccounts.map(a => a.account_key)).size !== 2 ||
+        new Set(nextAccounts.map(a => a.account_uid)).size !== 2 ||
+        nextAccounts[0].account_name !== "Principal" || nextAccounts[1].account_name !== "Ahorros") {
+      return fail("No se pudieron verificar las identidades bancarias.");
+    }
+
+    // Publicar solo una carga completa; detectar páginas repetidas y cuentas desconocidas.
+    const keys = new Set(nextAccounts.map(a => a.account_key));
+    const seen = new Set();
+    const pageSize = 250;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data: page, error } = await client
+        .from("transactions")
+        .select("external_id,transaction_date,description,merchant,amount,currency,category,type,reporting_category,reporting_type,reporting_date")
+        .eq("user_id", user.id)
+        .eq("bank_connection_id", connection.id)
+        .order("transaction_date", { ascending: false })
+        .order("external_id", { ascending: true })
+        .range(offset, offset + pageSize - 1);
+      if (!valid()) return false;
+      if (error || !Array.isArray(page) || page.length > pageSize) {
+        return fail("Error al cargar los movimientos. Datos no disponibles.");
+      }
+      for (const row of page) {
+        const id = row?.external_id;
+        const separator = typeof id === "string" ? id.indexOf(":") : -1;
+        if (separator <= 0 || separator === id.length - 1 ||
+            !keys.has(id.slice(0, separator)) || seen.has(id)) {
+          return fail("Movimientos duplicados o con identidad bancaria incoherente. Datos no disponibles.");
+        }
+        seen.add(id);
+        transactions.push(row);
+      }
+      if (page.length < pageSize) break;
+    }
+  } catch {
+    return fail("No se pudo completar la consulta bancaria. Datos no disponibles.");
   }
 
   if (!valid()) return false;
   const previousKey = conservarSeleccion ? getSelectedAccount()?.account_key : null;
   const previousShowAll = showAllMovements;
+  bankLoadError = "";
   dashboardAccounts = nextAccounts;
   dashboardTransactions = transactions;
   statsReady = true;
   renderBankTotal();
-
-  if (!dashboardAccounts.length) {
-    box.innerHTML = `
-      <div class="empty">
-        <strong>No se han encontrado las cuentas.</strong>
-        No hay saldos bancarios disponibles.
-      </div>
-    `;
-    renderAccountDashboard();
-    return false;
-  }
 
   const previousIndex = previousKey
     ? dashboardAccounts.findIndex(account => account.account_key === previousKey)
@@ -1533,6 +1572,8 @@ function renderSelectedAccount() {
     document.getElementById("accountBalanceLabel").textContent = "SALDO · CUENTA BANCARIA";
     document.getElementById("accountBalance").textContent = "No disponible";
     document.getElementById("accountName").textContent = "No hay cuentas disponibles";
+    document.getElementById("movementCount").textContent = "No disponible";
+    document.getElementById("movementBox").textContent = bankLoadError || "No hay cuentas disponibles.";
     return;
   }
 
@@ -1779,7 +1820,11 @@ function renderSearchBalance() {
     return;
   }
   const account = getSelectedAccount();
-  if (!account) return;
+  if (!account) {
+    document.getElementById("searchBalanceLabel").textContent = "SALDO · CUENTA BANCARIA";
+    document.getElementById("searchBalance").textContent = "No disponible";
+    return;
+  }
 
   const value = accountBalanceEUR(account);
   const balanceAmount = value === null ? "No disponible" : euros(value);
@@ -1962,6 +2007,11 @@ function renderSearchResults() {
 
   const box = document.getElementById("searchResults");
 
+  if (!selectedMybox && !getSelectedAccount()) {
+    box.textContent = bankLoadError || "No hay cuentas disponibles.";
+    document.getElementById("searchResultCount").textContent = "No disponible";
+    return;
+  }
   if (selectedMybox && myboxState !== "ready") {
     box.textContent = "No se pudo consultar el historial de MYBOX.";
     document.getElementById("searchResultCount").textContent = "No disponible";
@@ -2028,7 +2078,7 @@ document.getElementById("clearSearch").addEventListener(
 /* ESTADO DE CONEXIÓN BANCARIA */
 
 async function loadBankStatus(user) {
-
+  const epoch = bankAuthEpoch;
   const { data, error } = await client
     .from("bank_connections")
     .select("id,status,bank_name")
@@ -2046,7 +2096,7 @@ async function loadBankStatus(user) {
   const connected = data && data.length > 0 &&
     data[0].status === "connected";
 
-  if (currentUser?.id !== user.id) return;
+  if (currentUser?.id !== user.id || bankAuthEpoch !== epoch) return;
   bankConnected = Boolean(connected);
   updateRefreshButton();
 
@@ -2068,6 +2118,8 @@ async function showDashboard(user) {
   if (passwordAction) return;
   if (currentUser && currentUser.id !== user.id) showLogin();
   currentUser = user;
+  const epoch = bankAuthEpoch;
+  const active = () => currentUser?.id === user.id && bankAuthEpoch === epoch;
   loadSheetLink();
 
   loginSection.classList.add("hidden");
@@ -2086,11 +2138,11 @@ async function showDashboard(user) {
     loadMybox(user)
   ]);
 
-  if (currentUser?.id === user.id && !dashboardAccounts.length && myboxTabVisible()) {
+  if (active() && !dashboardAccounts.length && myboxTabVisible()) {
     selectedMybox = true;
     renderAccountDashboard();
   }
-  if (currentUser?.id === user.id && history.state?.misFinanzasSearch) {
+  if (active() && history.state?.misFinanzasSearch) {
     if (dashboardAccounts.length || myboxTabVisible()) openSearchScreen(false);
     else closeSearchScreen();
   }
@@ -2146,60 +2198,40 @@ document.getElementById("logout").addEventListener(
 
 /* CONECTAR IMAGIN */
 
-document.getElementById("connectBank").addEventListener(
-  "click",
-  async () => {
-
-    const button = document.getElementById("connectBank");
-
-    button.disabled = true;
-    button.textContent = "Preparando conexión...";
-    bankMessage.textContent = "";
-
-    try {
-
-      const { data: sessionData, error: sessionError } =
-        await client.auth.getSession();
-
-      const accessToken = sessionData.session?.access_token;
-
-      if (sessionError || !accessToken) {
-        throw new Error(
-          "Sesión caducada. Vuelve a iniciar sesión."
-        );
-      }
-
-      const { data, error } = await client.functions.invoke(
-        "enablebanking",
-        {
-          body: {},
-          headers: {
-            Authorization: `Bearer ${accessToken}`
-          }
-        }
-      );
-
-      if (error) throw error;
-
-      if (!data?.url) {
-        throw new Error(
-          data?.error || "No se recibió el enlace bancario."
-        );
-      }
-
-      window.location.href = data.url;
-
-    } catch (error) {
-
-      console.error(error);
-
-      bankMessage.textContent = error.message;
-
-      button.disabled = false;
-      button.textContent = "Conectar Imagin";
+document.getElementById("connectBank").addEventListener("click", async () => {
+  const button = document.getElementById("connectBank");
+  if (!currentUser || button.disabled) return;
+  const uid = currentUser.id;
+  const epoch = bankAuthEpoch;
+  const active = () => currentUser?.id === uid && bankAuthEpoch === epoch;
+  button.disabled = true;
+  button.textContent = "Preparando conexión...";
+  bankMessage.textContent = "";
+  try {
+    const { data: sessionData, error: sessionError } = await client.auth.getSession();
+    if (!active()) return;
+    const session = sessionData.session;
+    if (sessionError || !session?.access_token || session.user?.id !== uid) {
+      throw new Error("Sesión caducada. Vuelve a iniciar sesión.");
     }
+    const { data, error } = await client.functions.invoke("enablebanking", {
+      body: {},
+      headers: { Authorization: `Bearer ${session.access_token}` }
+    });
+    if (!active()) return;
+    if (error || !data?.url) throw new Error("No se pudo preparar la conexión bancaria.");
+    const destination = new URL(data.url);
+    if (destination.protocol !== "https:" || destination.username || destination.password) {
+      throw new Error("El enlace de autorización no es seguro.");
+    }
+    window.location.href = destination.href;
+  } catch (error) {
+    if (!active()) return;
+    bankMessage.textContent = error.message || "No se pudo preparar la conexión bancaria.";
+    button.disabled = false;
+    button.textContent = bankConnected ? "Volver a conectar Imagin" : "Conectar Imagin";
   }
-);
+});
 
 /* ACTUALIZAR BANCO MANUALMENTE */
 
@@ -2207,6 +2239,8 @@ document.getElementById("refreshBank").addEventListener("click", async () => {
   if (!currentUser || !bankConnected || bankRefreshing || passiveRefreshing) return;
 
   const user = currentUser;
+  const epoch = bankAuthEpoch;
+  const active = () => currentUser?.id === user.id && bankAuthEpoch === epoch;
   const status = document.getElementById("refreshMessage");
   bankRefreshing = true;
   updateRefreshButton();
@@ -2214,8 +2248,9 @@ document.getElementById("refreshBank").addEventListener("click", async () => {
 
   try {
     const { data: sessionData, error: sessionError } = await client.auth.getSession();
+    if (!active()) return;
     const session = sessionData.session;
-    if (sessionError || !session?.access_token || session.user.id !== user.id) {
+    if (sessionError || !session?.access_token || session.user?.id !== user.id) {
       throw new Error("Sesión caducada. Vuelve a iniciar sesión.");
     }
 
@@ -2230,7 +2265,7 @@ document.getElementById("refreshBank").addEventListener("click", async () => {
       body: JSON.stringify({})
     });
     const result = await response.json().catch(() => null);
-    if (currentUser?.id !== user.id) return;
+    if (!active()) return;
 
     if (!response.ok || result?.ok !== true) {
       const detail = String(result?.error || "");
@@ -2249,7 +2284,7 @@ document.getElementById("refreshBank").addEventListener("click", async () => {
     const [loaded, myboxLoaded] = await Promise.all([
       loadTransactions(user, true), loadMybox(user)
     ]);
-    if (currentUser?.id !== user.id) return;
+    if (!active()) return;
     if (!loaded) {
       throw new Error("El banco se sincronizó, pero no se pudo recargar el panel. Recarga la página.");
     }
@@ -2259,12 +2294,14 @@ document.getElementById("refreshBank").addEventListener("click", async () => {
       : `Actualización completada. ${count} ${count === 1 ? "movimiento nuevo" : "movimientos nuevos"}.`;
     if (!myboxLoaded || result.mybox_actualizado === false) status.textContent += " MYBOX pendiente de actualizar.";
   } catch (error) {
-    if (currentUser?.id === user.id) {
+    if (active()) {
       status.textContent = error instanceof Error ? error.message : "Error de actualización.";
     }
   } finally {
-    bankRefreshing = false;
-    updateRefreshButton();
+    if (active()) {
+      bankRefreshing = false;
+      updateRefreshButton();
+    }
   }
 });
 
@@ -2272,10 +2309,16 @@ document.getElementById("refreshBank").addEventListener("click", async () => {
 async function refreshStoredData() {
   if (!currentUser || document.hidden || bankRefreshing || passiveRefreshing) return;
   const user = currentUser;
+  const epoch = bankAuthEpoch;
   passiveRefreshing = true;
   updateRefreshButton();
   try { await Promise.all([loadTransactions(user, true), loadMybox(user)]); }
-  finally { passiveRefreshing = false; updateRefreshButton(); }
+  finally {
+    if (currentUser?.id === user.id && bankAuthEpoch === epoch) {
+      passiveRefreshing = false;
+      updateRefreshButton();
+    }
+  }
 }
 setInterval(() => { refreshStoredData().catch(() => console.error("No se pudieron recargar los datos guardados")); }, 5 * 60 * 1000);
 
@@ -2290,17 +2333,26 @@ function statsCalculate(transactions, accounts, account, range, payments) {
   const totals = { income:0, gross:0, refunds:0, insurance:0, investment:0, unallocated:0, cashIn:0, cashOut:0, transfersIn:0, transfersOut:0, count:0 };
   const cats = new Map(), months = new Map(), seen = new Set();
   const rows = [];
+  const myboxMatches = new Map();
+  const isMybox = r => r.type === "Gasto" && r.category === "Ahorro" && String(r.t.description||"").trim().toUpperCase() === "RECIBO UNICO MYBOX";
+  const matchKey = (date, amount) => `${date}:${amount}`;
   for (const t of transactions) {
     const id = String(t.external_id || "");
     const name = keys.get(id.split(":")[0]);
     const date = t.reporting_date;
     const amount = moneyCents(t.amount);
     const type = t.reporting_type, category = t.reporting_category;
-    if (!name || typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || amount === null || amount < 0 || t.currency !== "EUR" || !id.includes(":") || seen.has(id) || !category || !["Gasto","Ingreso","Traspaso","Devolución"].includes(type) || !["income","expense"].includes(t.type) || (type === "Gasto" && t.type !== "expense") || (["Ingreso","Devolución"].includes(type) && t.type !== "income")) throw new Error("Hay movimientos sin clasificación válida o con datos incoherentes.");
+    if (!name || typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || dateOnly(date) !== date || amount === null || amount < 0 || t.currency !== "EUR" || !id.includes(":") || seen.has(id) || !category || !["Gasto","Ingreso","Traspaso","Devolución"].includes(type) || !["income","expense"].includes(t.type) || (type === "Gasto" && t.type !== "expense") || (["Ingreso","Devolución"].includes(type) && t.type !== "income")) throw new Error("Hay movimientos sin clasificación válida o con datos incoherentes.");
     seen.add(id);
+    const row = {t,name,date,amount,type,category};
+    // La correspondencia debe ser única en todas las cuentas, no solo en el filtro visible.
+    if (isMybox(row)) {
+      const key = matchKey(date, amount);
+      myboxMatches.set(key, (myboxMatches.get(key) || 0) + 1);
+    }
     if (account !== "all" && name !== account) continue;
     if (range && (date < range.from || date > range.to)) continue;
-    rows.push({t,name,date,amount,type,category});
+    rows.push(row);
   }
   const monthFor = date => {
     const key = date.slice(0,7);
@@ -2308,7 +2360,6 @@ function statsCalculate(transactions, accounts, account, range, payments) {
     return months.get(key);
   };
   const addCat = (name, cents) => cats.set(name,(cats.get(name)||0)+cents);
-  const isMybox = r => r.type === "Gasto" && r.category === "Ahorro" && String(r.t.description||"").trim().toUpperCase() === "RECIBO UNICO MYBOX";
   for (const r of rows) {
     const {t,date,amount,type,category} = r;
     const month = monthFor(date);
@@ -2319,8 +2370,8 @@ function statsCalculate(transactions, accounts, account, range, payments) {
     if (type === "Devolución") { totals.refunds += amount; month.expense -= amount; addCat(category,-amount); continue; }
     if (category === "Ahorro") {
       const candidates = isMybox(r) ? payments.filter(p => p.paid_on === date && moneyCents(p.amount) === amount) : [];
-      const matchingRows = rows.filter(x => isMybox(x) && x.date === date && x.amount === amount);
-      if (candidates.length === 1 && matchingRows.length === 1) {
+      const matchingCount = myboxMatches.get(matchKey(date, amount)) || 0;
+      if (candidates.length === 1 && matchingCount === 1) {
         const p = candidates[0], inv = moneyCents(p.investment), ins = moneyCents(p.insurance);
         if (inv !== null && ins !== null && inv >= 0 && ins >= 0 && inv+ins === amount) {
           totals.investment += inv; totals.insurance += ins; month.investment += inv; month.expense += ins; addCat("Seguro MYBOX",ins); continue;
@@ -2345,7 +2396,7 @@ function conciliarMesActual(transactions, accounts, account, today) {
   for (const t of transactions) {
     if (!keys.has(String(t.external_id).split(":")[0])) continue;
     const real = statsDate(t.transaction_date), date = t.reporting_date, amount = moneyCents(t.amount);
-    if (!real || !/^\d{4}-\d{2}-\d{2}$/.test(date || "") || amount === null || amount < 0 || !["income","expense"].includes(t.type) || t.currency !== "EUR") throw new Error("Movimiento inválido");
+    if (!real || !/^\d{4}-\d{2}-\d{2}$/.test(date || "") || dateOnly(date) !== date || amount === null || amount < 0 || !["income","expense"].includes(t.type) || t.currency !== "EUR") throw new Error("Movimiento inválido");
     if (real > today) throw new Error("Hay movimientos con fecha bancaria futura; revisar el corte de datos");
     const signed = t.type === "income" ? amount : -amount;
     if (real >= start) r.actual += signed;
@@ -2706,17 +2757,19 @@ function setSecurityBusy(value) {
 }
 async function securityOperation(action, statusId = "passkeyStatus") {
   if (passwordAction || !currentUser || securityBusy || sec("securityPanel").classList.contains("hidden")) return;
-  const uid = currentUser.id, version = securityVersion;
-  const active = () => securityActive(version, uid);
+  const uid = currentUser.id, version = securityVersion, epoch = bankAuthEpoch;
+  const sameSession = () => currentUser?.id === uid && bankAuthEpoch === epoch;
+  const active = () => sameSession() && securityActive(version, uid);
   const status = text => { if (active()) sec(statusId).textContent = text; };
   setSecurityBusy(true);
   try {
     const user = await securityUser(uid);
     if (active()) await action(user, active, status);
   } catch (error) { status(statusId === "passkeyStatus" ? passkeyError(error) : "No se pudo enviar el enlace. Comprueba tu sesión e inténtalo más tarde."); }
-  finally { setSecurityBusy(false); }
+  finally { if (sameSession()) setSecurityBusy(false); }
 }
 async function renderPasskeys(active, status) {
+  if (!active()) return;
   if (!client.auth.passkey || typeof client.auth.passkey.list !== "function") { status("La gestión de llaves no está disponible en esta versión."); return; }
   const { data, error } = await client.auth.passkey.list();
   if (error) throw error;
@@ -2734,8 +2787,9 @@ async function renderPasskeys(active, status) {
     const actions = document.createElement("div"); actions.className = "key-actions";
     const rename = document.createElement("button"); rename.type = "button"; rename.className = "more-button"; rename.textContent = "Renombrar"; rename.disabled = securityBusy;
     rename.addEventListener("click", () => {
+      if (!active() || securityBusy) return;
       const friendlyName = window.prompt("Nuevo nombre de la llave", key.friendly_name || "");
-      if (friendlyName === null || !friendlyName.trim() || friendlyName.trim().length > 120) return;
+      if (!active() || friendlyName === null || !friendlyName.trim() || friendlyName.trim().length > 120) return;
       securityOperation(async (_, isActive, say) => {
         const { error } = await client.auth.passkey.update({passkeyId:key.id, friendlyName:friendlyName.trim()});
         if (error) throw error;
@@ -2745,7 +2799,9 @@ async function renderPasskeys(active, status) {
     });
     const remove = document.createElement("button"); remove.type = "button"; remove.className = "more-button"; remove.textContent = "Revocar"; remove.disabled = securityBusy;
     remove.addEventListener("click", () => {
+      if (!active() || securityBusy) return;
       if (!window.confirm("¿Revocar esta llave? Asegúrate de conservar otro método de acceso. La llave dejará de permitir el inicio de sesión.")) return;
+      if (!active()) return;
       securityOperation(async (_, isActive, say) => {
         const { error } = await client.auth.passkey.delete({passkeyId:key.id});
         if (error) throw error;
@@ -2780,7 +2836,7 @@ sec("passkeyRegister").addEventListener("click", () => securityOperation(async (
 }));
 sec("securityRecovery").addEventListener("click", () => securityOperation(async (user, active, status) => {
   if (!user.email || !user.email_confirmed_at) { status("La cuenta necesita un correo confirmado."); return; }
-  if (!window.confirm("¿Enviar un enlace de cambio de contraseña a tu correo confirmado?")) return;
+  if (!window.confirm("¿Enviar un enlace de cambio de contraseña a tu correo confirmado?") || !active()) return;
   status("Solicitando enlace…");
   const { error } = await client.auth.resetPasswordForEmail(user.email, {redirectTo:AUTH_RETURN_URL});
   if (error) { status(error.status === 429 ? "Demasiadas solicitudes. Inténtalo más tarde." : "No se pudo enviar el enlace."); return; }
