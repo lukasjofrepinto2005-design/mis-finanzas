@@ -56,40 +56,58 @@ async function main(){
       await cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
       await cdp("Page.navigate",{url});
       await until(()=>evaluate("location.href==="+JSON.stringify(url)+"&&document.readyState==='complete'&&Boolean(window.fakeBank)&&Boolean(window.perfFixture)&&!document.getElementById('login').classList.contains('hidden')"),"loaded login");
-      const result=await evaluate("("+(async function(){
-        const $=id=>document.getElementById(id);
-        const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-        const frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-        const until=async(fn,label)=>{for(let i=0;i<200;i++){if(fn())return;await sleep(10);}throw Error(label);};
-        const assert=(v,msg)=>{if(!v)throw Error(msg);};
-        const nrows=id=>$(id).querySelectorAll(".movement-row").length;
-        const measure=async(fn)=>{const t=performance.now();await fn();await frame();return Math.round((performance.now()-t)*10)/10;};
-        const nav=performance.getEntriesByType("navigation")[0];
-        const initial=nav.loadEventEnd-nav.startTime;
-        fakeBank.setLargeDataset();
-        const login=await measure(async()=>{$("email").value="a@example.invalid";$("password").value="fixture-pass";$("loginForm").requestSubmit();await until(()=>nrows("movementBox")===5&&!$("dashboard").classList.contains("hidden"),"Dashboard did not load");});
-        assert(dashboardTransactions.length===1000,"Expected 1000 synthetic movements");
-        const switches=[],filters=[];
-        for(let i=0;i<6;i++){
-          const index=(i+1)%2;
-          switches.push(await measure(()=>document.querySelector('[data-account-index="'+index+'"]').click()));
-          assert($("accountBalance").textContent===euros(index===0?500:2200),"Wrong account balance");
-        }
-        const all=await measure(()=>$("toggleMovements").click());
-        assert(nrows("movementBox")===500,"Expand all should show 500 movements of selected account");
-        $("toggleMovements").click();$("openSearch").click();
-        for(const value of ["Fixture-12","Fixture-124","Fixture-9","no-match","Fixture-45","Fixture-499"]){
-          filters.push(await measure(()=>{$("movementSearch").value=value;$("movementSearch").dispatchEvent(new Event("input",{bubbles:true}));}));
-          if(value==="no-match")assert(nrows("searchResults")===0,"Search should be empty");
-          else assert(nrows("searchResults")>0,"Search failed");
-        }
-        await sleep(100);
-        // CLS is maximum session-window sum: <1s between shifts, up to 5s total.
+      // The first version used DOM click() and dispatchEvent(), which are untrusted
+      // and do not mark intended input-driven layout changes as hadRecentInput.
+      // Keep observing ALL browser-reported unexpected shifts; use actual CDP
+      // mouse/keyboard input instead of removing entries or changing thresholds.
+      await evaluate("fakeBank.setLargeDataset();true");
+      const initialMs=await evaluate("performance.getEntriesByType('navigation')[0].loadEventEnd");
+      const frame=()=>evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))");
+      const nrows=id=>evaluate("document.getElementById("+JSON.stringify(id)+").querySelectorAll('.movement-row').length");
+      const measure=async(fn)=>{const t=await evaluate("performance.now()");await fn();await frame();return Math.round(((await evaluate("performance.now()"))-t)*10)/10;};
+      async function point(selector){
+        return evaluate("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");if(!e)throw Error('Missing target');e.scrollIntoView({block:'center',inline:'center',behavior:'instant'});const r=e.getBoundingClientRect();const x=r.left+r.width/2,y=r.top+r.height/2;if(!e.contains(document.elementFromPoint(x,y)))throw Error('Obscured target');return{x,y};})()");
+      }
+      async function clickAt(p){
+        await cdp("Input.dispatchMouseEvent",{type:"mousePressed",x:p.x,y:p.y,button:"left",clickCount:1});
+        await cdp("Input.dispatchMouseEvent",{type:"mouseReleased",x:p.x,y:p.y,button:"left",clickCount:1});
+      }
+      async function click(selector){await clickAt(await point(selector));}
+      async function type(selector,value){
+        await click(selector);
+        await evaluate("document.activeElement.select();true");
+        await cdp("Input.dispatchKeyEvent",{type:"rawKeyDown",key:"Backspace",code:"Backspace",windowsVirtualKeyCode:8});
+        await cdp("Input.dispatchKeyEvent",{type:"keyUp",key:"Backspace",code:"Backspace",windowsVirtualKeyCode:8});
+        await cdp("Input.insertText",{text:value});
+      }
+      await type("#email","a@example.invalid");
+      await type("#password","fixture-pass");
+      const login=await measure(async()=>{await click("#loginButton");await until(async()=>await nrows("movementBox")===5&&await evaluate("!document.getElementById('dashboard').classList.contains('hidden')"),"dashboard login");});
+      if(await evaluate("dashboardTransactions.length")!==1000)throw Error("Expected 1000 synthetic movements");
+      const switches=[],filters=[];
+      for(let i=0;i<6;i++){
+        const index=(i+1)%2,p=await point('[data-account-index="'+index+'"]');
+        switches.push(await measure(()=>clickAt(p)));
+        if(!await evaluate("document.getElementById('accountBalance').textContent===euros("+(index===0?500:2200)+")"))throw Error("Wrong account balance");
+      }
+      const expandPoint=await point("#toggleMovements");
+      const all=await measure(()=>clickAt(expandPoint));
+      if(await nrows("movementBox")!==500)throw Error("Expand all should show 500 movements of selected account");
+      await click("#toggleMovements");await click("#openSearch");
+      for(const value of ["Fixture-12","Fixture-124","Fixture-9","no-match","Fixture-45","Fixture-499"]){
+        filters.push(await measure(()=>type("#movementSearch",value)));
+        const count=await nrows("searchResults");
+        if(value==="no-match"?count!==0:count===0)throw Error("Search failed: "+value);
+      }
+      // Observe after input exclusion window; late unexpected shifts still count.
+      await sleep(600);
+      const result=await evaluate("("+(function(){
         let cls=0,sum=0,first=-Infinity,last=-Infinity;
         for(const e of perfFixture.shifts){if(e.start-last>=1000||e.start-first>=5000){sum=0;first=e.start;}sum+=e.value;last=e.start;cls=Math.max(cls,sum);}
-        assert(perfFixture.errors.length===0,"Uncaught JavaScript error");
-        return {viewport:[innerWidth,innerHeight],initialMs:Math.round(initial*10)/10,loginMs:login,switchMs:switches,filterMs:filters,expandMs:all,cls:Math.round(cls*10000)/10000,errors:perfFixture.errors.length};
+        return {viewport:[innerWidth,innerHeight],cls:Math.round(cls*10000)/10000,unexpectedShiftCount:perfFixture.shifts.length,errors:perfFixture.errors.length};
       }).toString()+")()");
+      Object.assign(result,{initialMs:Math.round(initialMs*10)/10,loginMs:login,switchMs:switches,filterMs:filters,expandMs:all,inputMode:"CDP mouse and keyboard"});
+      if(result.errors!==0)throw Error("Uncaught JavaScript error");
       if(result.viewport[0]!==width||result.viewport[1]!==height)throw Error("Unexpected viewport "+JSON.stringify(result.viewport));
       const external=requested.filter(u=>/^https?:/.test(u)&&!u.startsWith(origin+"/"));
       if(external.length)throw Error("Unexpected external page request");
