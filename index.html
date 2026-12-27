@@ -1074,6 +1074,7 @@ let selectedMybox = false;
 let myboxHistoryOpen = false;
 let myboxLoadVersion = 0;
 let bankLoadVersion = 0;
+let bankLoadError = "";
 let passiveRefreshing = false;
 
 /* ESTADO DEL BUSCADOR */
@@ -1094,6 +1095,7 @@ function showLogin(error = "") {
   resetSheetPreview();
   myboxLoadVersion++;
   bankLoadVersion++;
+  bankLoadError = "";
   mybox = null;
   myboxState = "loading";
   selectedMybox = false;
@@ -1212,12 +1214,12 @@ function renderBankTotal() {
   const complete = bankCents !== null && myboxState === "ready" && summary !== null;
   label.textContent = complete ? "PATRIMONIO TOTAL ESTIMADO" : "TOTAL DE CUENTAS BANCARIAS";
   total.textContent = bankCents === null ? "No disponible" : euros((bankCents + (complete ? summary.estimated : 0)) / 100);
-  note.textContent = complete
+  note.textContent = bankLoadError || (complete
     ? `Saldo bancario: ${euros(bankCents / 100)} · MYBOX estimado: ${euros(summary.estimated / 100)}`
     : myboxState === "none" ? "Saldo bancario disponible en la consulta. Sin contrato MYBOX registrado."
     : myboxState === "loading" ? "Consultando MYBOX…"
     : bankCents === null ? "No se dispone de todos los saldos bancarios; patrimonio total no calculado."
-    : "MYBOX no disponible; no está incluido en el total.";
+    : "MYBOX no disponible; no está incluido en el total.");
 }
 
 /* MYBOX · datos propios, consultas de solo lectura y cálculo en céntimos */
@@ -1413,76 +1415,84 @@ async function loadTransactions(user, conservarSeleccion = false) {
   renderStats();
   const valid = () => currentUser?.id === user.id && version === bankLoadVersion;
 
-  const box = document.getElementById("movementBox");
-
-  const { data: connections, error: connectionError } = await client
-    .rpc("obtener_cuentas_panel");
-
-  if (!valid()) return false;
-
-  if (connectionError) {
-    console.error(connectionError);
-    box.textContent = "Error al consultar la conexión bancaria.";
-    return false;
-  }
-
-  if (!connections || !connections.length) {
-    box.textContent = "No se encontró una conexión bancaria.";
-    return false;
-  }
-
-  const connection = connections[0];
-
-  const nextAccounts = Array.isArray(connection.account_balances) ? connection.account_balances : [];
-  if (nextAccounts.length !== 2 ||
-      new Set(nextAccounts.map(a => a.account_key)).size !== 2 ||
-      new Set(nextAccounts.map(a => a.account_uid)).size !== 2 ||
-      !nextAccounts.every(a => typeof a.account_key === "string" && a.account_key &&
-        typeof a.account_uid === "string" && a.account_uid && Array.isArray(a.balances)) ||
-      nextAccounts[0].account_name !== "Principal" || nextAccounts[1].account_name !== "Ahorros") {
-    box.textContent = "No se pudieron verificar las identidades bancarias.";
-    return false;
-  }
-
-  // Carga paginada: no truncar el historial en 500 movimientos.
-  const transactions = [];
-  const pageSize = 250;
-  for (let offset = 0; ; offset += pageSize) {
-    const { data: page, error } = await client
-      .from("transactions")
-      .select("external_id,transaction_date,description,merchant,amount,currency,category,type,reporting_category,reporting_type,reporting_date")
-      .eq("user_id", user.id)
-      .eq("bank_connection_id", connection.id)
-      .order("transaction_date", { ascending: false })
-      .order("external_id", { ascending: true })
-      .range(offset, offset + pageSize - 1);
+  const fail = message => {
     if (!valid()) return false;
-    if (error || !Array.isArray(page)) {
-      box.textContent = "Error al cargar los movimientos.";
-      return false;
+    bankLoadError = message;
+    dashboardAccounts = [];
+    dashboardTransactions = [];
+    selectedAccountIndex = 0;
+    showAllMovements = false;
+    statsReady = false;
+    renderBankTotal();
+    renderAccountDashboard();
+    return false;
+  };
+
+  let nextAccounts;
+  const transactions = [];
+  try {
+    const { data: connections, error: connectionError } = await client.rpc("obtener_cuentas_panel");
+    if (!valid()) return false;
+    if (connectionError || !Array.isArray(connections)) {
+      return fail("Error al consultar la conexión bancaria. Datos no disponibles.");
     }
-    transactions.push(...page);
-    if (page.length < pageSize) break;
+    if (!connections.length) return fail("No se encontró una conexión bancaria.");
+    const connection = connections[0];
+    if (typeof connection?.id !== "string" || !connection.id.trim()) {
+      return fail("No se pudo verificar la conexión bancaria.");
+    }
+
+    nextAccounts = Array.isArray(connection.account_balances) ? connection.account_balances : [];
+    if (nextAccounts.length !== 2 ||
+        !nextAccounts.every(a => typeof a?.account_key === "string" && a.account_key &&
+          typeof a.account_uid === "string" && a.account_uid && Array.isArray(a.balances)) ||
+        new Set(nextAccounts.map(a => a.account_key)).size !== 2 ||
+        new Set(nextAccounts.map(a => a.account_uid)).size !== 2 ||
+        nextAccounts[0].account_name !== "Principal" || nextAccounts[1].account_name !== "Ahorros") {
+      return fail("No se pudieron verificar las identidades bancarias.");
+    }
+
+    // Publicar solo una carga completa; detectar páginas repetidas y cuentas desconocidas.
+    const keys = new Set(nextAccounts.map(a => a.account_key));
+    const seen = new Set();
+    const pageSize = 250;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data: page, error } = await client
+        .from("transactions")
+        .select("external_id,transaction_date,description,merchant,amount,currency,category,type,reporting_category,reporting_type,reporting_date")
+        .eq("user_id", user.id)
+        .eq("bank_connection_id", connection.id)
+        .order("transaction_date", { ascending: false })
+        .order("external_id", { ascending: true })
+        .range(offset, offset + pageSize - 1);
+      if (!valid()) return false;
+      if (error || !Array.isArray(page) || page.length > pageSize) {
+        return fail("Error al cargar los movimientos. Datos no disponibles.");
+      }
+      for (const row of page) {
+        const id = row?.external_id;
+        const separator = typeof id === "string" ? id.indexOf(":") : -1;
+        if (separator <= 0 || separator === id.length - 1 ||
+            !keys.has(id.slice(0, separator)) || seen.has(id)) {
+          return fail("Movimientos duplicados o con identidad bancaria incoherente. Datos no disponibles.");
+        }
+        seen.add(id);
+        transactions.push(row);
+      }
+      if (page.length < pageSize) break;
+    }
+  } catch {
+    return fail("No se pudo completar la consulta bancaria. Datos no disponibles.");
   }
 
   if (!valid()) return false;
   const previousKey = conservarSeleccion ? getSelectedAccount()?.account_key : null;
   const previousShowAll = showAllMovements;
+  bankLoadError = "";
   dashboardAccounts = nextAccounts;
   dashboardTransactions = transactions;
   statsReady = true;
   renderBankTotal();
-
-  if (!dashboardAccounts.length) {
-    box.innerHTML = `
-      <div class="empty">
-        <strong>No se han encontrado las cuentas.</strong>
-        No hay saldos bancarios disponibles.
-      </div>
-    `;
-    renderAccountDashboard();
-    return false;
-  }
 
   const previousIndex = previousKey
     ? dashboardAccounts.findIndex(account => account.account_key === previousKey)
@@ -1533,6 +1543,8 @@ function renderSelectedAccount() {
     document.getElementById("accountBalanceLabel").textContent = "SALDO · CUENTA BANCARIA";
     document.getElementById("accountBalance").textContent = "No disponible";
     document.getElementById("accountName").textContent = "No hay cuentas disponibles";
+    document.getElementById("movementCount").textContent = "No disponible";
+    document.getElementById("movementBox").textContent = bankLoadError || "No hay cuentas disponibles.";
     return;
   }
 
@@ -1779,7 +1791,11 @@ function renderSearchBalance() {
     return;
   }
   const account = getSelectedAccount();
-  if (!account) return;
+  if (!account) {
+    document.getElementById("searchBalanceLabel").textContent = "SALDO · CUENTA BANCARIA";
+    document.getElementById("searchBalance").textContent = "No disponible";
+    return;
+  }
 
   const value = accountBalanceEUR(account);
   const balanceAmount = value === null ? "No disponible" : euros(value);
@@ -1962,6 +1978,11 @@ function renderSearchResults() {
 
   const box = document.getElementById("searchResults");
 
+  if (!selectedMybox && !getSelectedAccount()) {
+    box.textContent = bankLoadError || "No hay cuentas disponibles.";
+    document.getElementById("searchResultCount").textContent = "No disponible";
+    return;
+  }
   if (selectedMybox && myboxState !== "ready") {
     box.textContent = "No se pudo consultar el historial de MYBOX.";
     document.getElementById("searchResultCount").textContent = "No disponible";
