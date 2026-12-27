@@ -34,7 +34,11 @@ jobs:
           node --check tests/pwa-regression.cjs
           node --check tests/integration-regression.cjs
       - name: Regresión de interfaz en Chromium
-        run: node tests/browser-regression.cjs
+        run: |
+          for viewport in 360,800 390,844 412,915 768,1024 1366,768; do
+            echo "Viewport: $viewport"
+            MF_VIEWPORT="$viewport" node tests/browser-regression.cjs
+          done
       - name: Service worker real en Chromium
         run: node tests/pwa-browser-regression.cjs
       - name: Regresión PWA
