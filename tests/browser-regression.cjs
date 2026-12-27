@@ -83,6 +83,24 @@ async function runBrowserChecks(){
     const categoryRows=[...$("sheetContent").querySelectorAll("tbody tr")];
     check(categoryRows.some(el=>el.cells[0].textContent==="Regalo"&&el.cells[1].textContent===euros(10))&&categoryRows.some(el=>el.cells[0].textContent==="Cuidado personal"&&el.cells[1].textContent===euros(10)),"Integrated table displays same category amounts");
     document.querySelector('[data-sheet-tab="summary"]').click();
+    const viewport=document.documentElement.clientWidth;
+    const visibleFits=id=>{const el=$(id),r=el.getBoundingClientRect();return r.width>0&&r.left>=-1&&r.right<=viewport+1;};
+    check(document.documentElement.scrollWidth<=viewport+1,"Dashboard has no page-wide horizontal overflow");
+    check(["accountBalance","bankTotal","openSearch","statsAccount","statsPeriod","sheetAccount","sheetPeriod"].every(visibleFits),"Balances and selectors fit viewport");
+    check(["email","password"].every(id=>Boolean(document.querySelector('label[for="'+id+'"]'))),"Login fields have explicit labels");
+    document.querySelector('[data-sheet-tab="movements"]').click();
+    const scroll=$("sheetContent").querySelector(".sheet-scroll");
+    check(scroll&&scroll.clientWidth<=viewport&&getComputedStyle(scroll).overflowX==="auto","Wide movement table scrolls within its container");
+    check(document.documentElement.scrollWidth<=viewport+1,"Movement table does not widen page");
+    $("openSearch").focus();
+    check(document.activeElement===$("openSearch")&&getComputedStyle($("openSearch")).outlineStyle!=="none","Keyboard focus indicator visible");
+    $("openSearch").click();
+    check(document.activeElement===$("movementSearch"),"Opening search focuses text field");
+    document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
+    await until(()=>!searchBackPending,"escape history");
+    check(hidden("searchScreen"),"Escape closes search");
+    document.querySelector('[data-sheet-tab="summary"]').click();
+
 
     $("toggleMovements").click();check(nrows("movementBox")===6,"Expand all movements");
     $("toggleMovements").click();check(nrows("movementBox")===5,"Collapse movements");
@@ -131,13 +149,13 @@ async function main(){
   await new Promise(r=>server.listen(0,"127.0.0.1",r));
   const dir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"mf-browser-"));
   try{
-    const child=spawn(chrome,["--headless","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--no-first-run","--user-data-dir="+dir,"--virtual-time-budget=12000","--dump-dom","http://127.0.0.1:"+server.address().port+"/"]);
+    const child=spawn(chrome,["--headless","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--no-first-run","--user-data-dir="+dir,"--window-size="+(process.env.MF_VIEWPORT||"1366,768"),"--force-device-scale-factor=1","--virtual-time-budget=12000","--dump-dom","http://127.0.0.1:"+server.address().port+"/"]);
     let stdout="",stderr="";
     child.stdout.on("data",b=>stdout+=b);child.stderr.on("data",b=>stderr+=b);
     const code=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{child.kill("SIGKILL");reject(Error("Browser timeout"));},45000);child.on("error",e=>{clearTimeout(timer);reject(e);});child.on("close",c=>{clearTimeout(timer);resolve(c);});});
     const result=stdout.match(/<pre id="browser-test-result">([^<]*)<\/pre>/)?.[1];
     if(code!==0||!result?.startsWith("PASS:"))throw Error("Browser regression failed: "+(result||stderr.slice(-1000)||"No result"));
     const passed=JSON.parse(result.slice(5));passed.forEach(n=>console.log("PASS "+n));console.log(passed.length+" browser checks passed");
-  }finally{server.close();fs.rmSync(dir,{recursive:true,force:true});}
+  }finally{server.close();fs.rmSync(dir,{recursive:true,force:true,maxRetries:12,retryDelay:150});}
 }
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1;});
