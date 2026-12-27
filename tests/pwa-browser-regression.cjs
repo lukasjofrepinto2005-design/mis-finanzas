@@ -29,13 +29,13 @@ async function main(){
     res.writeHead(404,{"Cache-Control":"no-store"});res.end("fixture 404");
   });
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"mf-pwa-"));
-  let child,socket;
+  let child,socket,closeBrowser;
   try{
     await new Promise(r=>server.listen(0,"127.0.0.1",r));
     const origin="http://127.0.0.1:"+server.address().port,url=origin+base;
     const chrome=process.env.CHROME_BIN||["google-chrome","chromium","chromium-browser"].find(x=>spawnSync(x,["--version"],{encoding:"utf8"}).status===0);
     if(!chrome)throw Error("Chromium not found");
-    child=spawn(chrome,["--headless","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--no-first-run","--remote-debugging-port=0","--user-data-dir="+dir,"about:blank"],{stdio:"ignore"});
+    child=spawn(chrome,["--headless","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--no-first-run","--remote-debugging-port=0","--user-data-dir="+dir,"about:blank"],{stdio:"ignore",detached:process.platform!=="win32"});
     const port=await until(()=>{const f=path.join(dir,"DevToolsActivePort");return fs.existsSync(f)&&fs.readFileSync(f,"utf8").split("\n")[0];},"DevTools port");
     const page=await until(async()=>{const targets=await (await fetch("http://127.0.0.1:"+port+"/json/list")).json();return targets.find(t=>t.type==="page"&&t.webSocketDebuggerUrl);},"page target");
     socket=new WebSocket(page.webSocketDebuggerUrl);
@@ -53,6 +53,7 @@ async function main(){
       if(x.exceptionDetails)throw Error("Evaluation failed: "+expression);
       return x.result.value;
     }
+    closeBrowser=()=>cdp("Browser.close");
     await cdp("Page.enable");
     async function go(target){await cdp("Page.navigate",{url:target});}
     const passed=[];function check(v,label){if(!v)throw Error(label);passed.push(label);}
@@ -83,6 +84,26 @@ async function main(){
     check(await evaluate("navigator.serviceWorker.getRegistration().then(r=>r.active===navigator.serviceWorker.controller&&Boolean(r.waiting))"),"New worker waits; open session not forcibly replaced");
     check(await evaluate("caches.keys().then(k=>k.length)")===0,"No Cache Storage after update");
     passed.forEach(n=>console.log("PASS "+n));console.log(passed.length+" live worker checks passed");
-  }finally{if(socket)socket.close();if(child){child.kill("SIGTERM");await new Promise(r=>{if(child.exitCode!==null||child.signalCode!==null){r();return;}const timer=setTimeout(()=>child.kill("SIGKILL"),3000);child.once("close",()=>{clearTimeout(timer);r();});});}server.close();fs.rmSync(dir,{recursive:true,force:true,maxRetries:12,retryDelay:150});}
+  }finally{
+    if(child){
+      const ended=new Promise(resolve=>{
+        if(child.exitCode!==null||child.signalCode!==null)resolve(true);
+        else child.once("close",()=>resolve(true));
+      });
+      // Browser.close gives all renderer/profile processes a chance to flush and exit.
+      if(closeBrowser)await Promise.race([closeBrowser().catch(()=>{}),sleep(1500)]);
+      const graceful=await Promise.race([ended,sleep(3000).then(()=>false)]);
+      if(!graceful){
+        if(process.platform!=="win32"){try{process.kill(-child.pid,"SIGKILL");}catch(e){if(e.code!=="ESRCH")throw e;}}
+        else child.kill("SIGKILL");
+        await ended;
+      }
+    }
+    if(socket)socket.close();
+    server.close();
+    // Remove only the unique fixture profile; asynchronous Chromium children may
+    // finish writing shortly after Browser.close.
+    fs.rmSync(dir,{recursive:true,force:true,maxRetries:12,retryDelay:200});
+  }
 }
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1;});
