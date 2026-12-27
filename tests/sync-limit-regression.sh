@@ -24,3 +24,6 @@ test "$(grep -hxc f "$tmp"/result-* | awk '{s+=$1}END{print s}')" = 7
 test "$(psql -X -Atc 'SELECT count(*) FROM private.sync_bank_control')" = 1
 echo 'PASS: concurrent calls, one accepted and seven rejected'
 echo '8 PostgreSQL test groups passed'
+
+# Reuse this disposable database, never Supabase.
+psql -X -v ON_ERROR_STOP=1 -f tests/rls-fixture.sql
