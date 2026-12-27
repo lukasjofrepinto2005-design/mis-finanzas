@@ -2,8 +2,25 @@
 -- NO ejecutar en producción hasta validar entorno aislado, llamadas RPC y autorización.
 -- Conserva las dos firmas y la inserción histórica sin origen para clientes antiguos.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '15s';
 DO $preflight$
 BEGIN
+  -- No sustituir funciones si hay una reserva activa que impida obtener el bloqueo.
+  PERFORM pg_catalog.pg_advisory_xact_lock(726184);
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_attribute a
+    WHERE a.attrelid=to_regclass('private.sync_bank_control')
+      AND a.attname='id' AND NOT a.attisdropped
+      AND (a.attidentity IN ('a','d') OR a.atthasdef)
+  ) THEN RAISE EXCEPTION 'Verificar generación automática del id'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_trigger g
+    WHERE g.tgrelid=to_regclass('private.sync_bank_control') AND NOT g.tgisinternal)
+  THEN RAISE EXCEPTION 'Revisar triggers de control antes de aplicar'; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_class c WHERE c.oid=to_regclass('private.sync_bank_control')
+      AND pg_catalog.pg_get_userbyid(c.relowner)=current_user AND NOT c.relforcerowsecurity
+  ) THEN RAISE EXCEPTION 'Revisar propietario y RLS de control'; END IF;
   IF (SELECT count(*) FROM pg_catalog.pg_proc p
       JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
       WHERE n.nspname='public' AND p.proname='permitir_sync_bank'
