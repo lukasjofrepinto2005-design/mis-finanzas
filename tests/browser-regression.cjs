@@ -42,7 +42,7 @@ function mockSupabase(){
           },
           range(from,to){
             if(table!=="transactions"||!user||filters.user_id!==user.id||filters.bank_connection_id!=="fixture-"+user.id)throw Error("Invalid transaction scope");
-            const rows=user.id==="A"?[...Array.from({length:6},(_,i)=>makeRow("p",i,"Compra-A-"+i)),makeRow("a",1,"Ahorro-A")]:[makeRow("p",1,"Compra-B")];
+            const rows=user.id==="A"?[...Array.from({length:6},(_,i)=>{const t=makeRow("p",i,"Compra-A-"+i);if(i===4||i===5)t.category=t.reporting_category=i===4?"Regalo":"Cuidado personal";return t;}),makeRow("a",1,"Ahorro-A")]:[makeRow("p",1,"Compra-B")];
             if(duplicate)rows.push(rows[0]);
             return Promise.resolve({data:rows.slice(from,to+1)});
           }};
@@ -75,6 +75,15 @@ async function runBrowserChecks(){
     check(!hidden("dashboard")&&hidden("login")&&$("password").value==="","Successful login and password cleared");
     check($("accountBalance").textContent===euros(500)&&$("bankTotal").textContent===euros(2700),"Principal and total balances");
     check(nrows("movementBox")===5,"Five recent movements");
+    const chartLabels=[...$("statsContent").querySelectorAll(".stats-bar-label")];
+    check(chartLabels.some(el=>el.textContent.includes("Regalo")&&el.textContent.includes(euros(10)))&&chartLabels.some(el=>el.textContent.includes("Cuidado personal")&&el.textContent.includes(euros(10))),"Chart displays new and manual category amounts");
+    const giftBar=chartLabels.find(el=>el.textContent.includes("Regalo"));
+    check(giftBar.nextElementSibling.querySelector(".stats-bar").style.width==="25%","Category chart bar proportional to highest amount");
+    document.querySelector('[data-sheet-tab="categories"]').click();
+    const categoryRows=[...$("sheetContent").querySelectorAll("tbody tr")];
+    check(categoryRows.some(el=>el.cells[0].textContent==="Regalo"&&el.cells[1].textContent===euros(10))&&categoryRows.some(el=>el.cells[0].textContent==="Cuidado personal"&&el.cells[1].textContent===euros(10)),"Integrated table displays same category amounts");
+    document.querySelector('[data-sheet-tab="summary"]').click();
+
     $("toggleMovements").click();check(nrows("movementBox")===6,"Expand all movements");
     $("toggleMovements").click();check(nrows("movementBox")===5,"Collapse movements");
     document.querySelector('[data-account-index="1"]').click();
