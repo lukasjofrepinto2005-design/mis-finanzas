@@ -45,3 +45,5 @@ jobs:
         run: node tests/pwa-regression.cjs
       - name: Regresión integrada
         run: node tests/integration-regression.cjs
+      - name: Límite compartido en PostgreSQL aislado
+        run: bash tests/sync-limit-regression.sh
