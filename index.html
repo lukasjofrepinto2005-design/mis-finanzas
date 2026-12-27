@@ -1095,6 +1095,7 @@ function showLogin(error = "") {
   bankRefreshing = false;
   passiveRefreshing = false;
   resetSecurityPanel();
+  setSecurityBusy(false);
   resetSheetPreview();
   myboxLoadVersion++;
   bankLoadVersion++;
@@ -2725,17 +2726,19 @@ function setSecurityBusy(value) {
 }
 async function securityOperation(action, statusId = "passkeyStatus") {
   if (passwordAction || !currentUser || securityBusy || sec("securityPanel").classList.contains("hidden")) return;
-  const uid = currentUser.id, version = securityVersion;
-  const active = () => securityActive(version, uid);
+  const uid = currentUser.id, version = securityVersion, epoch = bankAuthEpoch;
+  const sameSession = () => currentUser?.id === uid && bankAuthEpoch === epoch;
+  const active = () => sameSession() && securityActive(version, uid);
   const status = text => { if (active()) sec(statusId).textContent = text; };
   setSecurityBusy(true);
   try {
     const user = await securityUser(uid);
     if (active()) await action(user, active, status);
   } catch (error) { status(statusId === "passkeyStatus" ? passkeyError(error) : "No se pudo enviar el enlace. Comprueba tu sesión e inténtalo más tarde."); }
-  finally { setSecurityBusy(false); }
+  finally { if (sameSession()) setSecurityBusy(false); }
 }
 async function renderPasskeys(active, status) {
+  if (!active()) return;
   if (!client.auth.passkey || typeof client.auth.passkey.list !== "function") { status("La gestión de llaves no está disponible en esta versión."); return; }
   const { data, error } = await client.auth.passkey.list();
   if (error) throw error;
@@ -2753,8 +2756,9 @@ async function renderPasskeys(active, status) {
     const actions = document.createElement("div"); actions.className = "key-actions";
     const rename = document.createElement("button"); rename.type = "button"; rename.className = "more-button"; rename.textContent = "Renombrar"; rename.disabled = securityBusy;
     rename.addEventListener("click", () => {
+      if (!active() || securityBusy) return;
       const friendlyName = window.prompt("Nuevo nombre de la llave", key.friendly_name || "");
-      if (friendlyName === null || !friendlyName.trim() || friendlyName.trim().length > 120) return;
+      if (!active() || friendlyName === null || !friendlyName.trim() || friendlyName.trim().length > 120) return;
       securityOperation(async (_, isActive, say) => {
         const { error } = await client.auth.passkey.update({passkeyId:key.id, friendlyName:friendlyName.trim()});
         if (error) throw error;
@@ -2764,7 +2768,9 @@ async function renderPasskeys(active, status) {
     });
     const remove = document.createElement("button"); remove.type = "button"; remove.className = "more-button"; remove.textContent = "Revocar"; remove.disabled = securityBusy;
     remove.addEventListener("click", () => {
+      if (!active() || securityBusy) return;
       if (!window.confirm("¿Revocar esta llave? Asegúrate de conservar otro método de acceso. La llave dejará de permitir el inicio de sesión.")) return;
+      if (!active()) return;
       securityOperation(async (_, isActive, say) => {
         const { error } = await client.auth.passkey.delete({passkeyId:key.id});
         if (error) throw error;
@@ -2799,7 +2805,7 @@ sec("passkeyRegister").addEventListener("click", () => securityOperation(async (
 }));
 sec("securityRecovery").addEventListener("click", () => securityOperation(async (user, active, status) => {
   if (!user.email || !user.email_confirmed_at) { status("La cuenta necesita un correo confirmado."); return; }
-  if (!window.confirm("¿Enviar un enlace de cambio de contraseña a tu correo confirmado?")) return;
+  if (!window.confirm("¿Enviar un enlace de cambio de contraseña a tu correo confirmado?") || !active()) return;
   status("Solicitando enlace…");
   const { error } = await client.auth.resetPasswordForEmail(user.email, {redirectTo:AUTH_RETURN_URL});
   if (error) { status(error.status === 429 ? "Demasiadas solicitudes. Inténtalo más tarde." : "No se pudo enviar el enlace."); return; }
