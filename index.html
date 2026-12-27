@@ -1194,8 +1194,10 @@ function parseAmount(value) {
 
 function accountBalanceEUR(account) {
   if (!Array.isArray(account?.balances)) return null;
-  const balance = account.balances.find(b => b?.balance_type === "CLBD");
-  if (balance?.balance_amount?.currency !== "EUR") return null;
+  const candidates = account.balances.filter(b => b?.balance_type === "CLBD" && b?.balance_amount?.currency === "EUR");
+  // No elegir arbitrariamente un saldo si hay más de un CLBD en EUR.
+  if (candidates.length !== 1) return null;
+  const balance = candidates[0];
   return parseAmount(balance.balance_amount.amount);
 }
 
@@ -2290,17 +2292,26 @@ function statsCalculate(transactions, accounts, account, range, payments) {
   const totals = { income:0, gross:0, refunds:0, insurance:0, investment:0, unallocated:0, cashIn:0, cashOut:0, transfersIn:0, transfersOut:0, count:0 };
   const cats = new Map(), months = new Map(), seen = new Set();
   const rows = [];
+  const myboxMatches = new Map();
+  const isMybox = r => r.type === "Gasto" && r.category === "Ahorro" && String(r.t.description||"").trim().toUpperCase() === "RECIBO UNICO MYBOX";
+  const matchKey = (date, amount) => `${date}:${amount}`;
   for (const t of transactions) {
     const id = String(t.external_id || "");
     const name = keys.get(id.split(":")[0]);
     const date = t.reporting_date;
     const amount = moneyCents(t.amount);
     const type = t.reporting_type, category = t.reporting_category;
-    if (!name || typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || amount === null || amount < 0 || t.currency !== "EUR" || !id.includes(":") || seen.has(id) || !category || !["Gasto","Ingreso","Traspaso","Devolución"].includes(type) || !["income","expense"].includes(t.type) || (type === "Gasto" && t.type !== "expense") || (["Ingreso","Devolución"].includes(type) && t.type !== "income")) throw new Error("Hay movimientos sin clasificación válida o con datos incoherentes.");
+    if (!name || typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || dateOnly(date) !== date || amount === null || amount < 0 || t.currency !== "EUR" || !id.includes(":") || seen.has(id) || !category || !["Gasto","Ingreso","Traspaso","Devolución"].includes(type) || !["income","expense"].includes(t.type) || (type === "Gasto" && t.type !== "expense") || (["Ingreso","Devolución"].includes(type) && t.type !== "income")) throw new Error("Hay movimientos sin clasificación válida o con datos incoherentes.");
     seen.add(id);
+    const row = {t,name,date,amount,type,category};
+    // La correspondencia debe ser única en todas las cuentas, no solo en el filtro visible.
+    if (isMybox(row)) {
+      const key = matchKey(date, amount);
+      myboxMatches.set(key, (myboxMatches.get(key) || 0) + 1);
+    }
     if (account !== "all" && name !== account) continue;
     if (range && (date < range.from || date > range.to)) continue;
-    rows.push({t,name,date,amount,type,category});
+    rows.push(row);
   }
   const monthFor = date => {
     const key = date.slice(0,7);
@@ -2308,7 +2319,6 @@ function statsCalculate(transactions, accounts, account, range, payments) {
     return months.get(key);
   };
   const addCat = (name, cents) => cats.set(name,(cats.get(name)||0)+cents);
-  const isMybox = r => r.type === "Gasto" && r.category === "Ahorro" && String(r.t.description||"").trim().toUpperCase() === "RECIBO UNICO MYBOX";
   for (const r of rows) {
     const {t,date,amount,type,category} = r;
     const month = monthFor(date);
@@ -2319,8 +2329,8 @@ function statsCalculate(transactions, accounts, account, range, payments) {
     if (type === "Devolución") { totals.refunds += amount; month.expense -= amount; addCat(category,-amount); continue; }
     if (category === "Ahorro") {
       const candidates = isMybox(r) ? payments.filter(p => p.paid_on === date && moneyCents(p.amount) === amount) : [];
-      const matchingRows = rows.filter(x => isMybox(x) && x.date === date && x.amount === amount);
-      if (candidates.length === 1 && matchingRows.length === 1) {
+      const matchingCount = myboxMatches.get(matchKey(date, amount)) || 0;
+      if (candidates.length === 1 && matchingCount === 1) {
         const p = candidates[0], inv = moneyCents(p.investment), ins = moneyCents(p.insurance);
         if (inv !== null && ins !== null && inv >= 0 && ins >= 0 && inv+ins === amount) {
           totals.investment += inv; totals.insurance += ins; month.investment += inv; month.expense += ins; addCat("Seguro MYBOX",ins); continue;
@@ -2345,7 +2355,7 @@ function conciliarMesActual(transactions, accounts, account, today) {
   for (const t of transactions) {
     if (!keys.has(String(t.external_id).split(":")[0])) continue;
     const real = statsDate(t.transaction_date), date = t.reporting_date, amount = moneyCents(t.amount);
-    if (!real || !/^\d{4}-\d{2}-\d{2}$/.test(date || "") || amount === null || amount < 0 || !["income","expense"].includes(t.type) || t.currency !== "EUR") throw new Error("Movimiento inválido");
+    if (!real || !/^\d{4}-\d{2}-\d{2}$/.test(date || "") || dateOnly(date) !== date || amount === null || amount < 0 || !["income","expense"].includes(t.type) || t.currency !== "EUR") throw new Error("Movimiento inválido");
     if (real > today) throw new Error("Hay movimientos con fecha bancaria futura; revisar el corte de datos");
     const signed = t.type === "income" ? amount : -amount;
     if (real >= start) r.actual += signed;
