@@ -1092,6 +1092,8 @@ function showLogin(error = "") {
   message.textContent = error;
   currentUser = null;
   bankAuthEpoch++;
+  bankRefreshing = false;
+  passiveRefreshing = false;
   resetSecurityPanel();
   resetSheetPreview();
   myboxLoadVersion++;
@@ -2052,7 +2054,7 @@ document.getElementById("clearSearch").addEventListener(
 /* ESTADO DE CONEXIÓN BANCARIA */
 
 async function loadBankStatus(user) {
-
+  const epoch = bankAuthEpoch;
   const { data, error } = await client
     .from("bank_connections")
     .select("id,status,bank_name")
@@ -2070,7 +2072,7 @@ async function loadBankStatus(user) {
   const connected = data && data.length > 0 &&
     data[0].status === "connected";
 
-  if (currentUser?.id !== user.id) return;
+  if (currentUser?.id !== user.id || bankAuthEpoch !== epoch) return;
   bankConnected = Boolean(connected);
   updateRefreshButton();
 
@@ -2092,6 +2094,8 @@ async function showDashboard(user) {
   if (passwordAction) return;
   if (currentUser && currentUser.id !== user.id) showLogin();
   currentUser = user;
+  const epoch = bankAuthEpoch;
+  const active = () => currentUser?.id === user.id && bankAuthEpoch === epoch;
   loadSheetLink();
 
   loginSection.classList.add("hidden");
@@ -2110,11 +2114,11 @@ async function showDashboard(user) {
     loadMybox(user)
   ]);
 
-  if (currentUser?.id === user.id && !dashboardAccounts.length && myboxTabVisible()) {
+  if (active() && !dashboardAccounts.length && myboxTabVisible()) {
     selectedMybox = true;
     renderAccountDashboard();
   }
-  if (currentUser?.id === user.id && history.state?.misFinanzasSearch) {
+  if (active() && history.state?.misFinanzasSearch) {
     if (dashboardAccounts.length || myboxTabVisible()) openSearchScreen(false);
     else closeSearchScreen();
   }
@@ -2211,6 +2215,8 @@ document.getElementById("refreshBank").addEventListener("click", async () => {
   if (!currentUser || !bankConnected || bankRefreshing || passiveRefreshing) return;
 
   const user = currentUser;
+  const epoch = bankAuthEpoch;
+  const active = () => currentUser?.id === user.id && bankAuthEpoch === epoch;
   const status = document.getElementById("refreshMessage");
   bankRefreshing = true;
   updateRefreshButton();
@@ -2218,8 +2224,9 @@ document.getElementById("refreshBank").addEventListener("click", async () => {
 
   try {
     const { data: sessionData, error: sessionError } = await client.auth.getSession();
+    if (!active()) return;
     const session = sessionData.session;
-    if (sessionError || !session?.access_token || session.user.id !== user.id) {
+    if (sessionError || !session?.access_token || session.user?.id !== user.id) {
       throw new Error("Sesión caducada. Vuelve a iniciar sesión.");
     }
 
@@ -2234,7 +2241,7 @@ document.getElementById("refreshBank").addEventListener("click", async () => {
       body: JSON.stringify({})
     });
     const result = await response.json().catch(() => null);
-    if (currentUser?.id !== user.id) return;
+    if (!active()) return;
 
     if (!response.ok || result?.ok !== true) {
       const detail = String(result?.error || "");
@@ -2253,7 +2260,7 @@ document.getElementById("refreshBank").addEventListener("click", async () => {
     const [loaded, myboxLoaded] = await Promise.all([
       loadTransactions(user, true), loadMybox(user)
     ]);
-    if (currentUser?.id !== user.id) return;
+    if (!active()) return;
     if (!loaded) {
       throw new Error("El banco se sincronizó, pero no se pudo recargar el panel. Recarga la página.");
     }
@@ -2263,12 +2270,14 @@ document.getElementById("refreshBank").addEventListener("click", async () => {
       : `Actualización completada. ${count} ${count === 1 ? "movimiento nuevo" : "movimientos nuevos"}.`;
     if (!myboxLoaded || result.mybox_actualizado === false) status.textContent += " MYBOX pendiente de actualizar.";
   } catch (error) {
-    if (currentUser?.id === user.id) {
+    if (active()) {
       status.textContent = error instanceof Error ? error.message : "Error de actualización.";
     }
   } finally {
-    bankRefreshing = false;
-    updateRefreshButton();
+    if (active()) {
+      bankRefreshing = false;
+      updateRefreshButton();
+    }
   }
 });
 
@@ -2276,10 +2285,16 @@ document.getElementById("refreshBank").addEventListener("click", async () => {
 async function refreshStoredData() {
   if (!currentUser || document.hidden || bankRefreshing || passiveRefreshing) return;
   const user = currentUser;
+  const epoch = bankAuthEpoch;
   passiveRefreshing = true;
   updateRefreshButton();
   try { await Promise.all([loadTransactions(user, true), loadMybox(user)]); }
-  finally { passiveRefreshing = false; updateRefreshButton(); }
+  finally {
+    if (currentUser?.id === user.id && bankAuthEpoch === epoch) {
+      passiveRefreshing = false;
+      updateRefreshButton();
+    }
+  }
 }
 setInterval(() => { refreshStoredData().catch(() => console.error("No se pudieron recargar los datos guardados")); }, 5 * 60 * 1000);
 
