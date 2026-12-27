@@ -47,3 +47,5 @@ jobs:
         run: node tests/integration-regression.cjs
       - name: Límite compartido en PostgreSQL aislado
         run: bash tests/sync-limit-regression.sh
+      - name: Rendimiento real con datos sintéticos
+        run: node tests/browser-performance.cjs
